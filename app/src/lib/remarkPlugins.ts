@@ -111,6 +111,10 @@ function transformBlockquote(blockquote: MdNode): MdNode[] {
 
 // The marker is only the first line. Later lines in the same paragraph are the body,
 // and inline nodes on the title line (a wikilink, for example) stay in the title.
+function stripTrailingCr(line: string): string {
+  return line.endsWith("\r") ? line.slice(0, -1) : line;
+}
+
 function splitCallout(blockquote: MdNode): { type: string; title: MdNode[]; body: MdNode[] } | null {
   const blocks = blockquote.children ?? [];
   const first = blocks[0];
@@ -119,7 +123,7 @@ function splitCallout(blockquote: MdNode): { type: string; title: MdNode[]; body
   const head = inline[0];
   if (!head || head.type !== "text" || typeof head.value !== "string") return null;
   const newline = head.value.indexOf("\n");
-  const firstLine = newline >= 0 ? head.value.slice(0, newline) : head.value;
+  const firstLine = stripTrailingCr(newline >= 0 ? head.value.slice(0, newline) : head.value);
   const marker = firstLine.match(/^\[!([a-zA-Z-]+)\][ \t]*(.*)$/);
   if (!marker) return null;
 
@@ -137,7 +141,7 @@ function splitCallout(blockquote: MdNode): { type: string; title: MdNode[]; body
       const child = inline[i];
       if (consumedTitle && child.type === "text" && typeof child.value === "string" && child.value.includes("\n")) {
         const splitAt = child.value.indexOf("\n");
-        const before = child.value.slice(0, splitAt);
+        const before = stripTrailingCr(child.value.slice(0, splitAt));
         const after = child.value.slice(splitAt + 1);
         if (before) title.push({ type: "text", value: before });
         if (after) bodyInline.push({ type: "text", value: after });

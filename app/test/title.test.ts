@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { titleOf } from "../src/lib/format.ts";
+import { stripFrontmatter, titleOf, wordCount } from "../src/lib/format.ts";
 
 test("a CRLF note uses its frontmatter title", () => {
   const content = "---\r\ntitle: From Frontmatter\r\n---\r\n\r\n# Heading Title\r\n";
@@ -24,4 +24,13 @@ test("a heading title has no carriage return", () => {
 
 test("a note with no title falls back to the file name", () => {
   assert.equal(titleOf("just words\n", "My File.md"), "My File");
+});
+
+test("CRLF frontmatter is left out of the note body", () => {
+  const lf = "---\ntitle: Secret Title\n---\n\nHello\n";
+  const crlf = lf.replace(/\n/g, "\r\n");
+  assert.equal(stripFrontmatter(crlf).includes("Secret"), false);
+  assert.match(stripFrontmatter(crlf), /Hello/);
+  assert.equal(wordCount(crlf), wordCount(lf));
+  assert.equal(wordCount(lf), 1);
 });

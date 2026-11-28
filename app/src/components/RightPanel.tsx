@@ -177,7 +177,7 @@ function Property({ label, value, mono }: { label: string; value: string; mono?:
 }
 
 function BacklinkList({ name, onOpen }: { name: string; onOpen: (relPath: string) => void }) {
-  const [items, setItems] = useState<{ relPath: string; linked: boolean }[]>([]);
+  const [items, setItems] = useState<{ relPath: string; title: string; linked: boolean }[]>([]);
   const [title, setTitle] = useState("");
 
   useEffect(() => {
@@ -191,6 +191,7 @@ function BacklinkList({ name, onOpen }: { name: string; onOpen: (relPath: string
             const content = await api().fs.read(r.relPath);
             return {
               relPath: r.relPath,
+              title: r.title || r.relPath,
               linked: content ? content.includes(`[[${name}`) : false,
             };
           }),
@@ -225,8 +226,9 @@ function BacklinkList({ name, onOpen }: { name: string; onOpen: (relPath: string
           key={i.relPath}
           className="truncate rounded-locus-sm px-2 py-1 text-left text-locus-ui text-locus-accent-text hover:bg-locus-surface-hover"
           onClick={() => onOpen(i.relPath)}
+          title={i.relPath}
         >
-          {i.relPath}
+          {i.title}
         </button>
       ))}
       {linked.length === 0 && (
@@ -240,8 +242,9 @@ function BacklinkList({ name, onOpen }: { name: string; onOpen: (relPath: string
           key={i.relPath}
           className="truncate rounded-locus-sm px-2 py-1 text-left text-locus-ui text-locus-ink-secondary hover:bg-locus-surface-hover"
           onClick={() => onOpen(i.relPath)}
+          title={i.relPath}
         >
-          {i.relPath}
+          {i.title}
         </button>
       ))}
       {unlinked.length === 0 && (

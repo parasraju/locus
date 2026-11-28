@@ -57,6 +57,24 @@ test("a blank line between a callout marker and its body still renders both", ()
   assert.match(html, /Bring a pencil\./);
 });
 
+test("a CRLF callout keeps its title and its body", () => {
+  const html = render("> [!note] Custom\r\n> Just a body.\r\n");
+  assert.match(html, /locus-callout-note/);
+  assert.equal(titleText(html), "Note — Custom");
+  assert.match(html, /Just a body\./);
+  assert.equal(titleText(html).includes("Just a body"), false);
+  assert.equal(html.includes("\r"), false);
+});
+
+test("a CRLF callout keeps a wikilink on the title line", () => {
+  const html = render("> [!warning] See [[Other|the other note]]\r\n> Body stays.\r\n");
+  assert.match(html, /locus-callout-warning/);
+  assert.equal(html.includes("\r"), false);
+  assert.equal(titleText(html), "Warning — See the other note");
+  assert.match(html, /Body stays\./);
+  assert.equal(titleText(html).includes("Body stays"), false);
+});
+
 test("a blockquote that is not a callout stays a blockquote", () => {
   const html = render("> Just a quote.\n");
   assert.equal(html.includes("locus-callout"), false);
