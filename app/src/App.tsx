@@ -507,7 +507,7 @@ export default function App() {
           <h1 className="text-3xl font-semibold tracking-tight text-locus-ink">Locus</h1>
           <p className="mt-2 text-locus-ink-muted">
             This page must run inside the desktop app. Start it with{" "}
-            <code className="rounded-locus-sm bg-locus-border-soft px-1 py-0.5 font-mono">npm run dev:electron</code>.
+            <code className="locus-kbd">npm run dev:electron</code>.
           </p>
         </div>
       </div>
@@ -522,7 +522,7 @@ export default function App() {
         <>
           <div className="relative flex min-h-0 flex-1">
             {showSidebar && (
-              <aside className="w-[280px] shrink-0">
+              <aside className="w-locus-pane shrink-0 border-r border-locus-border">
                 <Explorer
                   files={files}
                   activeRelPath={activeRel}
@@ -550,15 +550,15 @@ export default function App() {
               onKeyDown={() => setToolbarTyping(true)}
             >
               <div className="flex min-h-0 flex-1 flex-col">
-                <div className="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-locus-border px-2 pt-1.5 scrollbar-hidden">
+                <div className="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-locus-border bg-locus-sidebar px-2 scrollbar-hidden">
                 {tabs.map((t) => (
                   <div
                     key={t.relPath}
                     tabIndex={0}
-                    className={`group flex max-w-[220px] cursor-pointer items-center gap-1.5 rounded-locus-md px-3 py-1.5 text-[12.5px] transition-colors ${
+                    className={`group flex h-9 max-w-[220px] cursor-pointer items-center gap-2 border-b-2 px-3 text-locus-ui transition-colors ${
                       t.relPath === activeRel
-                        ? "bg-locus-surface text-locus-ink shadow-locus-card"
-                        : "text-locus-ink-muted hover:bg-locus-surface-hover hover:text-locus-ink"
+                        ? "-mb-px border-locus-accent font-medium text-locus-ink"
+                        : "border-transparent text-locus-ink-muted hover:text-locus-ink"
                     }`}
                     onClick={() => openNote(t.relPath)}
                     onKeyDown={(e) => {
@@ -571,7 +571,7 @@ export default function App() {
                     <span className="truncate">{t.name}</span>
                     {t.dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-locus-warning" />}
                     <button
-                      className="ml-0.5 hidden text-locus-ink-muted hover:text-locus-danger group-hover:inline group-focus-within:inline"
+                      className="invisible shrink-0 text-locus-ink-muted hover:text-locus-danger group-hover:visible group-focus-within:visible"
                       aria-label="Close tab"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -690,7 +690,7 @@ export default function App() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`locus-anim-rise pointer-events-auto rounded-locus-md border px-3 py-2 text-[13px] shadow-locus-card ${
+            className={`locus-anim-rise pointer-events-auto rounded-locus-md border px-3 py-2 text-locus-ui shadow-locus-pop ${
               t.kind === "error"
                 ? "border-locus-danger/40 bg-locus-surface text-locus-danger"
                 : "border-locus-border bg-locus-surface text-locus-ink"

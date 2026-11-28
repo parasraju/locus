@@ -49,16 +49,16 @@ export function PromptModal({
       }}
     >
       <div
-        className="w-80 rounded-locus-md border border-locus-border bg-locus-surface p-4 shadow-xl"
+        className="w-80 rounded-locus-lg border border-locus-border bg-locus-surface p-4 shadow-locus-pop"
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
           if (e.key === "Escape") onClose();
         }}
       >
-        <h2 className="font-locus-serif text-lg text-locus-ink">{request.title}</h2>
+        <h2 className="text-lg font-semibold tracking-tight text-locus-ink">{request.title}</h2>
         <input
           ref={inputRef}
-          className="mt-3 w-full rounded-locus-sm border border-locus-border bg-locus-bg px-2 py-1.5 text-[13px] text-locus-ink placeholder:text-locus-ink-muted"
+          className="mt-3 h-9 w-full rounded-locus-md border border-locus-border bg-locus-bg px-2 text-locus-ui text-locus-ink placeholder:text-locus-ink-muted"
           placeholder={request.placeholder ?? "Name"}
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -66,13 +66,13 @@ export function PromptModal({
         />
         <div className="mt-3 flex justify-end gap-2">
           <button
-            className="rounded-locus-sm px-3 py-1 text-[13px] text-locus-ink-secondary hover:bg-locus-border-soft"
+            className="h-8 rounded-locus-md px-3 text-locus-ui text-locus-ink-secondary hover:bg-locus-surface-hover"
             onClick={onClose}
           >
             Cancel
           </button>
           <button
-            className="rounded-locus-sm bg-locus-accent px-3 py-1 text-[13px] text-white hover:opacity-90 disabled:opacity-40"
+            className="h-8 rounded-locus-md bg-locus-accent px-3 text-locus-ui font-semibold text-locus-on-accent hover:bg-locus-accent-hover disabled:opacity-40"
             disabled={!value.trim()}
             onClick={commit}
           >

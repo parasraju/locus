@@ -54,29 +54,29 @@ export function AssistantPanel({ title, content, onClose }: AssistantPanelProps)
 
   return (
     <div className="locus-anim-pop absolute bottom-16 right-4 z-40 w-80 overflow-hidden rounded-locus-xl border border-locus-border bg-locus-surface shadow-locus-pop">
-      <div className="flex items-center gap-2 border-b border-locus-border bg-locus-sidebar/60 px-3 py-2.5">
+      <div className="flex items-center gap-2 border-b border-locus-border bg-locus-sidebar/60 px-3 py-2">
         <Sparkles size={14} className="text-locus-accent" />
-        <span className="flex-1 truncate text-[13px] font-semibold text-locus-ink">Assistant</span>
-        <span className="text-[10px] text-locus-ink-muted">local</span>
+        <span className="flex-1 truncate text-locus-ui font-semibold text-locus-ink">Assistant</span>
+        <span className="text-locus-caption text-locus-ink-muted">local</span>
         <button className="text-locus-ink-muted hover:text-locus-ink" onClick={onClose} aria-label="Close assistant">
           <X size={14} />
         </button>
       </div>
 
-      <div className="flex flex-col gap-1.5 p-3">
-        <div className="mb-1 flex items-center gap-1.5 text-[11px] text-locus-ink-muted">
+      <div className="flex flex-col gap-2 p-3">
+        <div className="flex items-center gap-2 text-locus-caption text-locus-ink-muted">
           <FileText size={12} />
           <span className="truncate">{title || "No note"}</span>
         </div>
         {!content ? (
-          <p className="text-[12px] text-locus-ink-muted">Open a note to use the assistant.</p>
+          <p className="text-locus-meta text-locus-ink-muted">Open a note to use the assistant.</p>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-2 gap-2">
               {actions.map((a) => (
                 <button
                   key={a.label}
-                  className="flex items-center gap-1.5 rounded-locus-md bg-locus-sidebar px-2.5 py-2 text-[12px] font-medium text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
+                  className="flex items-center gap-2 rounded-locus-md bg-locus-sidebar px-2 py-2 text-locus-meta font-medium text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
                   onClick={a.run}
                 >
                   <span className="text-locus-accent">{a.icon}</span>
@@ -85,13 +85,13 @@ export function AssistantPanel({ title, content, onClose }: AssistantPanelProps)
               ))}
             </div>
             {result && (
-              <div className="locus-anim-rise mt-1 rounded-locus-md border border-locus-border bg-locus-sidebar/60 p-2.5">
-                <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-locus-ink-muted">
+              <div className="locus-anim-rise rounded-locus-md border border-locus-border bg-locus-sidebar/60 p-3">
+                <div className="locus-section-label px-0">
                   {result.label}
                 </div>
-                <ul className="flex flex-col gap-1 text-[12px] text-locus-ink-secondary">
+                <ul className="flex flex-col gap-1 text-locus-meta text-locus-ink-secondary">
                   {result.lines.map((l, i) => (
-                    <li key={i} className="flex gap-1.5">
+                    <li key={i} className="flex gap-2">
                       <span className="text-locus-accent">•</span>
                       <span>{l}</span>
                     </li>

@@ -61,18 +61,18 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
           <img
             src={icon}
             alt="Locus"
-            className="h-14 w-14 rounded-locus-xl shadow-locus-card"
+            className="h-14 w-14 rounded-locus-xl border border-locus-border"
             draggable={false}
           />
-          <h1 className="mt-5 text-[30px] font-semibold tracking-tight text-locus-ink">Locus</h1>
-          <p className="mt-1.5 text-[14px] text-locus-ink-muted">
+          <h1 className="mt-5 text-[28px] font-semibold tracking-tight text-locus-ink">Locus</h1>
+          <p className="mt-2 max-w-sm text-locus-body text-locus-ink-muted">
             Fast, local-first Markdown knowledge workspace. Your notes are plain files on disk.
           </p>
         </div>
 
-        <div className="mt-8 flex flex-col gap-2.5">
+        <div className="mt-8 flex flex-col gap-2">
           <button
-            className="flex h-12 items-center justify-center gap-2 rounded-locus-md bg-locus-accent text-[15px] font-semibold text-white shadow-locus-card transition-all duration-150 hover:bg-locus-accent/90 active:scale-[0.98] disabled:opacity-50"
+            className="flex h-12 items-center justify-center gap-2 rounded-locus-md bg-locus-accent text-locus-input font-semibold text-locus-on-accent transition-colors duration-150 hover:bg-locus-accent-hover disabled:opacity-50"
             onClick={openFolder}
             disabled={busy !== null}
           >
@@ -80,7 +80,7 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
             {busy === "pick" ? "Opening…" : "Open folder as vault"}
           </button>
           <button
-            className="flex h-12 items-center justify-center gap-2 rounded-locus-md border border-locus-border bg-locus-surface text-[15px] font-semibold text-locus-ink transition-colors hover:bg-locus-surface-hover"
+            className="flex h-12 items-center justify-center gap-2 rounded-locus-md border border-locus-border bg-locus-surface text-locus-input font-semibold text-locus-ink transition-colors hover:bg-locus-surface-hover"
             onClick={() => setCreateOpen(true)}
           >
             <FolderPlus size={17} />
@@ -89,10 +89,10 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
         </div>
 
         {createOpen && (
-          <div className="locus-anim-rise mt-4 rounded-locus-lg border border-locus-border bg-locus-surface p-4 shadow-locus-card">
+          <div className="locus-anim-rise mt-4 rounded-locus-lg border border-locus-border bg-locus-surface p-4">
             <div className="flex items-center gap-2">
               <input
-                className="flex-1 rounded-locus-md border border-locus-border bg-locus-bg px-3 py-2 text-[14px] text-locus-ink"
+                className="h-10 flex-1 rounded-locus-md border border-locus-border bg-locus-bg px-3 text-locus-body text-locus-ink"
                 placeholder="Vault name"
                 value={createName}
                 onChange={(e) => setCreateName(e.target.value)}
@@ -100,19 +100,19 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
                 autoFocus
               />
               <button
-                className="rounded-locus-md border border-locus-border px-3 py-2 text-[13px] text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover"
+                className="h-10 rounded-locus-md border border-locus-border px-3 text-locus-ui text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover"
                 onClick={pickParent}
               >
                 {parentPath ? "Change" : "Choose location"}
               </button>
             </div>
             {parentPath && (
-              <p className="mt-2 truncate text-[12px] text-locus-ink-muted" title={parentPath}>
+              <p className="mt-2 truncate text-locus-meta text-locus-ink-muted" title={parentPath}>
                 {parentPath}
               </p>
             )}
             <button
-              className="mt-3 h-10 w-full rounded-locus-md bg-locus-accent text-[14px] font-semibold text-white transition-colors hover:bg-locus-accent/90 disabled:opacity-50"
+              className="mt-3 h-10 w-full rounded-locus-md bg-locus-accent text-locus-body font-semibold text-locus-on-accent transition-colors hover:bg-locus-accent-hover disabled:opacity-50"
               disabled={!parentPath || !createName.trim() || busy !== null}
               onClick={createVault}
             >
@@ -123,7 +123,7 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
 
         {recents.length > 0 && (
           <div className="mt-8">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-locus-ink-muted">
+            <div className="locus-section-label px-0">
               <History size={12} />
               Recent vaults
             </div>
@@ -131,7 +131,7 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
               {recents.map((p) => (
                 <li key={p} className="group flex items-center gap-2">
                   <button
-                    className="flex-1 truncate rounded-locus-md px-3 py-1.5 text-left text-[14px] text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
+                    className="flex-1 truncate rounded-locus-md px-3 py-2 text-left text-locus-body text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
                     title={p}
                     onClick={() => onOpenVault(p)}
                   >
@@ -151,7 +151,7 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
         )}
 
         {error && (
-          <p className="mt-4 rounded-locus-md border border-locus-danger/40 bg-locus-danger/10 p-2 text-[13px] text-locus-danger">
+          <p className="mt-4 rounded-locus-md border border-locus-danger/40 bg-locus-danger/10 p-2 text-locus-ui text-locus-danger">
             {error}
           </p>
         )}

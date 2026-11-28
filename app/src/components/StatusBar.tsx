@@ -18,10 +18,10 @@ interface StatusBarProps {
 
 export function StatusBar(props: StatusBarProps) {
   return (
-    <div className="flex h-7 shrink-0 items-center gap-3 border-t border-locus-border bg-locus-sidebar px-3 text-[11px] text-locus-ink-muted">
+    <div className="flex h-8 shrink-0 items-center gap-3 border-t border-locus-border bg-locus-sidebar px-3 text-locus-meta text-locus-ink-muted">
       <span className="truncate font-medium text-locus-ink-secondary">{props.vaultName}</span>
       {props.noteName && (
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-2">
           {props.dirty && <CircleDot size={11} className="shrink-0 text-locus-warning" />}
           <span className="truncate">{props.noteName}</span>
         </span>
@@ -44,7 +44,7 @@ export function StatusBar(props: StatusBarProps) {
         <StatusBtn onClick={props.onToggleTheme} title="Toggle theme (Ctrl+Shift+L)">
           {props.dark ? <Sun size={13} /> : <Moon size={13} />}
         </StatusBtn>
-        <span className="ml-1 hidden w-12 text-[11px] md:inline">{modeLabel(props.mode)}</span>
+        <span className="ml-1 hidden w-12 md:inline">{modeLabel(props.mode)}</span>
       </span>
     </div>
   );
@@ -65,7 +65,7 @@ function StatusBtn({
 }) {
   return (
     <button
-      className="flex h-5 w-6 items-center justify-center rounded-locus-sm text-locus-ink-muted transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
+      className="flex h-6 w-6 items-center justify-center rounded-locus-sm text-locus-ink-muted transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
       onClick={onClick}
       title={title}
     >
