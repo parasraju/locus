@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - app/package.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: |
+          version=$(node -p "require('./app/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Tag v${version} already exists"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install, test, and package
+        if: steps.version.outputs.exists == 'false'
+        working-directory: app
+        run: |
+          npm ci
+          npm test
+          npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Release notes
+        if: steps.version.outputs.exists == 'false'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node <<'JS'
+          const fs = require("fs");
+          const version = process.env.VERSION;
+          const text = fs.readFileSync("CHANGELOG.md", "utf8");
+          const header = `## [${version}]`;
+          const start = text.indexOf(header);
+          if (start < 0) {
+            console.error(`CHANGELOG.md has no ${header} section`);
+            process.exit(1);
+          }
+          const rest = text.slice(start);
+          const next = rest.indexOf("\n## [", header.length);
+          const section = (next === -1 ? rest : rest.slice(0, next)).trim() + "\n";
+          fs.writeFileSync("release-notes.md", section);
+          JS
+
+      - name: Publish GitHub release
+        if: steps.version.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Locus v${{ steps.version.outputs.version }}
+          body_path: release-notes.md
+          files: |
+            app/release/Locus Setup *.exe
+            app/release/Locus *.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
