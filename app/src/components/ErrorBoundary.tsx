@@ -30,12 +30,12 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex h-14 w-14 items-center justify-center rounded-locus-xl bg-locus-danger/10 text-locus-danger">
               <AlertTriangle size={24} />
             </div>
-            <h2 className="mt-5 text-lg font-semibold text-locus-ink">Something went wrong</h2>
-            <p className="mt-2 max-w-sm text-[13px] text-locus-ink-muted">
+            <h2 className="mt-4 text-lg font-semibold text-locus-ink">Something went wrong</h2>
+            <p className="mt-2 max-w-sm text-locus-ui text-locus-ink-muted">
               {this.state.error?.message ?? "An unexpected error occurred."}
             </p>
             <button
-              className="mt-4 rounded-locus-md bg-locus-accent px-4 py-2 text-[13px] font-semibold text-white hover:bg-locus-accent/90"
+              className="mt-4 h-9 rounded-locus-md bg-locus-accent px-4 text-locus-ui font-semibold text-locus-on-accent hover:bg-locus-accent-hover"
               onClick={() => {
                 this.setState({ hasError: false, error: null });
                 window.location.reload();

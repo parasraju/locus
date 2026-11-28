@@ -100,7 +100,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="locus-anim-fade fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-[14vh] backdrop-blur-sm"
+      className="locus-anim-fade fixed inset-0 z-50 flex items-start justify-center bg-locus-overlay pt-[14vh] backdrop-blur-sm"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -110,7 +110,7 @@ export function CommandPalette({
         className="locus-anim-pop w-full max-w-xl overflow-hidden rounded-locus-xl border border-locus-border bg-locus-surface shadow-locus-pop"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-locus-border px-4">
+        <div className="flex items-center gap-3 border-b border-locus-border px-4">
           {mode === "files" ? (
             <Search size={16} className="shrink-0 text-locus-ink-muted" />
           ) : (
@@ -118,7 +118,7 @@ export function CommandPalette({
           )}
           <input
             ref={inputRef}
-            className="w-full bg-transparent py-3.5 text-[15px] text-locus-ink placeholder:text-locus-ink-muted"
+            className="w-full bg-transparent py-3 text-locus-input text-locus-ink placeholder:text-locus-ink-muted"
             placeholder={mode === "files" ? "Open a note…" : "Type a command or note name…"}
             value={query}
             onChange={(e) => {
@@ -143,14 +143,12 @@ export function CommandPalette({
             }}
           />
           {mode === "files" && (
-            <span className="shrink-0 rounded-locus-sm bg-locus-border-soft px-1.5 py-0.5 text-[10px] text-locus-ink-muted">
-              / files
-            </span>
+            <span className="locus-kbd shrink-0">/ files</span>
           )}
         </div>
-        <ul className="max-h-[52vh] overflow-y-auto p-1.5">
+        <ul className="max-h-[52vh] overflow-y-auto p-2">
           {results.length === 0 && (
-            <li className="px-4 py-6 text-center text-[13px] text-locus-ink-muted">
+            <li className="px-4 py-8 text-center text-locus-ui text-locus-ink-muted">
               No matches. Try a different query.
             </li>
           )}
@@ -158,7 +156,7 @@ export function CommandPalette({
             <li
               key={r.id}
               tabIndex={i === selected ? 0 : -1}
-              className={`flex cursor-pointer items-center gap-2.5 rounded-locus-md px-2.5 py-2 text-[14px] transition-colors ${
+              className={`flex cursor-pointer items-center gap-2 rounded-locus-md px-2 py-2 text-locus-body transition-colors ${
                 i === selected ? "bg-locus-accent-soft text-locus-ink" : "text-locus-ink-secondary"
               }`}
               onMouseEnter={() => setSelected(i)}
@@ -178,14 +176,12 @@ export function CommandPalette({
               )}
               <span className="truncate">{r.title}</span>
               {r.kind === "file" && r.detail && (
-                <span className="ml-auto truncate font-mono text-[11px] text-locus-ink-muted">{r.detail}</span>
+                <span className="ml-auto truncate font-mono text-locus-caption text-locus-ink-muted">{r.detail}</span>
               )}
               {r.kind === "command" && (
                 <span className="ml-auto flex items-center gap-2">
                   {r.hint && (
-                    <span className="rounded-locus-sm bg-locus-border-soft px-1.5 py-0.5 text-[10px] text-locus-ink-muted">
-                      {r.hint}
-                    </span>
+                    <span className="locus-kbd">{r.hint}</span>
                   )}
                   {i === selected && <CornerDownLeft size={13} className="text-locus-ink-muted" />}
                 </span>
@@ -193,11 +189,11 @@ export function CommandPalette({
             </li>
           ))}
         </ul>
-        <div className="flex items-center gap-3 border-t border-locus-border px-4 py-2 text-[11px] text-locus-ink-muted">
-          <span className="flex items-center gap-1"><span className="rounded bg-locus-border-soft px-1">↑↓</span> navigate</span>
-          <span className="flex items-center gap-1"><span className="rounded bg-locus-border-soft px-1">↵</span> run</span>
-          <span className="flex items-center gap-1"><span className="rounded bg-locus-border-soft px-1">/</span> files</span>
-          <span className="ml-auto flex items-center gap-1"><span className="rounded bg-locus-border-soft px-1">esc</span> close</span>
+        <div className="flex items-center gap-3 border-t border-locus-border px-4 py-2 text-locus-meta text-locus-ink-muted">
+          <span className="flex items-center gap-1"><span className="locus-kbd">↑↓</span> navigate</span>
+          <span className="flex items-center gap-1"><span className="locus-kbd">↵</span> run</span>
+          <span className="flex items-center gap-1"><span className="locus-kbd">/</span> files</span>
+          <span className="ml-auto flex items-center gap-1"><span className="locus-kbd">esc</span> close</span>
         </div>
       </div>
     </div>

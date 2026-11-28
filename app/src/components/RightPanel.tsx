@@ -50,8 +50,8 @@ export function RightPanel({
     : undefined;
 
   return (
-    <div className="flex h-full w-72 flex-col bg-locus-sidebar">
-      <div className="flex gap-1 border-b border-locus-border px-2 pt-2">
+    <div className="flex h-full w-locus-pane flex-col border-l border-locus-border bg-locus-sidebar">
+      <div className="flex gap-1 border-b border-locus-border px-2">
         {(
           [
             { id: "outline", label: "Outline", icon: <ListTree size={14} /> },
@@ -61,7 +61,7 @@ export function RightPanel({
         ).map((t) => (
           <button
             key={t.id}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-t-locus-sm border-b-2 px-2 py-2 text-[12px] transition-colors ${
+            className={`-mb-px flex h-9 flex-1 items-center justify-center gap-2 border-b-2 px-2 text-locus-meta transition-colors ${
               tab === t.id
                 ? "border-locus-accent font-semibold text-locus-ink"
                 : "border-transparent text-locus-ink-muted hover:text-locus-ink"
@@ -78,15 +78,15 @@ export function RightPanel({
         {tab === "outline" && (
           <div className="flex flex-col gap-0.5">
             {headings.length === 0 && (
-              <p className="px-2 py-4 text-center text-[12px] text-locus-ink-muted">
+              <p className="px-2 py-4 text-center text-locus-meta text-locus-ink-muted">
                 No headings yet — use a <span className="font-mono"># Heading</span> to build an outline.
               </p>
             )}
             {headings.map((h, i) => (
               <button
                 key={i}
-                className="group flex items-center gap-2 rounded-locus-sm px-2 py-1 text-left text-[13px] text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
-                style={{ paddingLeft: 8 + (h.level - 1) * 14 }}
+                className="group flex items-center gap-2 rounded-locus-sm px-2 py-1 text-left text-locus-ui text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
+                style={{ paddingLeft: 8 + (h.level - 1) * 12 }}
                 onClick={() => onOutlineJump(h.offset)}
               >
                 <Hash size={11} className="shrink-0 text-locus-ink-muted opacity-0 transition-opacity group-hover:opacity-100" />
@@ -101,7 +101,7 @@ export function RightPanel({
             {activeRelPath ? (
               <BacklinkList name={activeName.replace(/\.md$/i, "")} onOpen={onOpenNote} />
             ) : (
-              <p className="px-2 py-4 text-center text-[12px] text-locus-ink-muted">
+              <p className="px-2 py-4 text-center text-locus-meta text-locus-ink-muted">
                 Open a note to see its backlinks.
               </p>
             )}
@@ -124,15 +124,15 @@ export function RightPanel({
                 {tags.length > 0 && (
                   <>
                     <div className="my-2 border-t border-locus-border" />
-                    <div className="flex items-center gap-1.5 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-locus-ink-muted">
-                      <Tags size={11} />
+                    <div className="locus-section-label">
+                      <Tags size={12} />
                       Tags
                     </div>
                     <div className="flex flex-wrap gap-1 px-2">
                       {tags.map((t) => (
                         <span
                           key={t}
-                          className="rounded-locus-full bg-locus-accent-soft px-2 py-0.5 text-[11px] text-locus-accent"
+                          className="rounded-locus-full bg-locus-accent-soft px-2 py-1 text-locus-caption text-locus-accent-text"
                         >
                           #{t}
                         </span>
@@ -143,7 +143,7 @@ export function RightPanel({
               </>
             )}
             {!activeRelPath && (
-              <p className="px-2 py-4 text-center text-[12px] text-locus-ink-muted">
+              <p className="px-2 py-4 text-center text-locus-meta text-locus-ink-muted">
                 Open a note to see its properties.
               </p>
             )}
@@ -152,7 +152,7 @@ export function RightPanel({
       </div>
 
       {activeRelPath && (
-        <div className="border-t border-locus-border px-3 py-2 text-[11px] text-locus-ink-muted">
+        <div className="border-t border-locus-border px-3 py-2 text-locus-meta text-locus-ink-muted">
           {wordCount(activeContent)} words · {readingTimeMinutes(activeContent)} min read
         </div>
       )}
@@ -162,11 +162,11 @@ export function RightPanel({
 
 function Property({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-locus-sm bg-locus-surface px-2.5 py-1.5">
-      <span className="shrink-0 text-[11px] text-locus-ink-muted">{label}</span>
+    <div className="flex items-center justify-between gap-3 rounded-locus-sm px-2 py-1">
+      <span className="shrink-0 text-locus-caption text-locus-ink-muted">{label}</span>
       <span
-        className={`min-w-0 truncate text-right text-[12px] text-locus-ink-secondary ${
-          mono ? "font-mono text-[11px]" : ""
+        className={`min-w-0 truncate text-right text-locus-meta text-locus-ink-secondary ${
+          mono ? "font-mono text-locus-caption" : ""
         }`}
         title={value}
       >
@@ -212,40 +212,40 @@ function BacklinkList({ name, onOpen }: { name: string; onOpen: (relPath: string
   const unlinked = items.filter((i) => !i.linked);
 
   if (items.length === 0) {
-    return <p className="px-2 py-4 text-center text-[12px] text-locus-ink-muted">No mentions found for “{title || name}”.</p>;
+    return <p className="px-2 py-4 text-center text-locus-meta text-locus-ink-muted">No mentions found for “{title || name}”.</p>;
   }
 
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-locus-ink-muted">
+      <div className="locus-section-label">
         Linked ({linked.length})
       </div>
       {linked.map((i) => (
         <button
           key={i.relPath}
-          className="truncate rounded-locus-sm px-2 py-1 text-left text-[13px] text-locus-accent hover:bg-locus-surface-hover"
+          className="truncate rounded-locus-sm px-2 py-1 text-left text-locus-ui text-locus-accent-text hover:bg-locus-surface-hover"
           onClick={() => onOpen(i.relPath)}
         >
           {i.relPath}
         </button>
       ))}
       {linked.length === 0 && (
-        <p className="px-2 pb-2 text-[12px] text-locus-ink-muted">No linked mentions.</p>
+        <p className="px-2 pb-2 text-locus-meta text-locus-ink-muted">No linked mentions.</p>
       )}
-      <div className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-locus-ink-muted">
+      <div className="locus-section-label pt-2">
         Unlinked ({unlinked.length})
       </div>
       {unlinked.map((i) => (
         <button
           key={i.relPath}
-          className="truncate rounded-locus-sm px-2 py-1 text-left text-[13px] text-locus-ink-secondary hover:bg-locus-surface-hover"
+          className="truncate rounded-locus-sm px-2 py-1 text-left text-locus-ui text-locus-ink-secondary hover:bg-locus-surface-hover"
           onClick={() => onOpen(i.relPath)}
         >
           {i.relPath}
         </button>
       ))}
       {unlinked.length === 0 && (
-        <p className="px-2 pb-2 text-[12px] text-locus-ink-muted">No unlinked mentions.</p>
+        <p className="px-2 pb-2 text-locus-meta text-locus-ink-muted">No unlinked mentions.</p>
       )}
     </div>
   );

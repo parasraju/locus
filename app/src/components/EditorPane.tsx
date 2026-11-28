@@ -16,10 +16,11 @@ import {
 } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import {
+  HighlightStyle,
   bracketMatching,
-  defaultHighlightStyle,
   syntaxHighlighting,
 } from "@codemirror/language";
+import { tags } from "@lezer/highlight";
 import {
   autocompletion,
   closeBrackets,
@@ -27,12 +28,45 @@ import {
   completionKeymap,
 } from "@codemirror/autocomplete";
 import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
-import { oneDark } from "@codemirror/theme-one-dark";
 import type { FlatEntry, EditorMode } from "../types";
 import { MarkdownView } from "../lib/markdown";
 import { runFormat, type ToolbarFormat } from "../lib/formatActions";
 import { findNote } from "../lib/resolveNote";
 import { wikilinkCompletion } from "../lib/wikilinkComplete";
+
+const locusHighlight = HighlightStyle.define([
+  { tag: tags.heading1, class: "locus-h1" },
+  { tag: tags.heading2, class: "locus-h2" },
+  { tag: tags.heading3, class: "locus-h3" },
+  { tag: tags.heading4, class: "locus-h4" },
+  { tag: tags.heading5, class: "locus-h5" },
+  { tag: tags.heading6, class: "locus-h6" },
+  { tag: tags.processingInstruction, class: "locus-mark" },
+  { tag: tags.contentSeparator, class: "locus-mark" },
+  { tag: tags.strong, class: "locus-strong" },
+  { tag: tags.emphasis, class: "locus-em" },
+  { tag: tags.strikethrough, class: "locus-strike" },
+  { tag: [tags.link, tags.url], class: "locus-link" },
+  { tag: tags.monospace, class: "locus-code" },
+  { tag: tags.quote, class: "locus-quote" },
+  { tag: [tags.meta, tags.comment], class: "locus-meta" },
+]);
+
+const locusEditorChrome = [
+  syntaxHighlighting(locusHighlight),
+  EditorView.lineWrapping,
+  EditorView.theme({
+    "&": { backgroundColor: "transparent", color: "var(--color-locus-ink)" },
+    ".cm-content": { caretColor: "var(--color-locus-accent)" },
+    ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--color-locus-accent)" },
+    ".cm-gutters": {
+      backgroundColor: "transparent",
+      border: "none",
+      color: "var(--color-locus-ink-muted)",
+    },
+    ".cm-activeLineGutter": { backgroundColor: "transparent" },
+  }),
+];
 
 export interface EditorPaneHandle {
   scrollToOffset: (offset: number) => void;
@@ -77,9 +111,7 @@ export function EditorPane(props: EditorPaneProps) {
   propsRef.current = props;
 
   const buildExtensions = () => {
-    const theme = props.dark
-      ? [oneDark, EditorView.theme({ "&": { backgroundColor: "transparent" } })]
-      : [syntaxHighlighting(defaultHighlightStyle)];
+    const theme = locusEditorChrome;
     return [
       lineNumbers(),
       history(),
@@ -157,11 +189,7 @@ export function EditorPane(props: EditorPaneProps) {
     const view = viewRef.current;
     if (!view) return;
     view.dispatch({
-      effects: themeComp.current.reconfigure(
-        props.dark
-          ? [oneDark, EditorView.theme({ "&": { backgroundColor: "transparent" } })]
-          : [syntaxHighlighting(defaultHighlightStyle)],
-      ),
+      effects: themeComp.current.reconfigure(locusEditorChrome),
     });
   }, [props.dark]);
 
@@ -221,7 +249,7 @@ export function EditorPane(props: EditorPaneProps) {
           ref={hostRef}
           className={`h-full overflow-hidden ${
             props.mode === "split"
-              ? "w-1/2 border-r border-locus-border/50 locus-split-mode"
+              ? "w-1/2 border-r border-locus-border locus-split-mode"
               : "w-full"
           }`}
         />
@@ -230,11 +258,11 @@ export function EditorPane(props: EditorPaneProps) {
         <div
           className={`h-full overflow-y-auto ${
             props.mode === "split"
-              ? "w-1/2 bg-locus-bg/50 px-10 py-10"
-              : "w-full px-10 py-10"
+              ? "w-1/2 px-6 py-8"
+              : "w-full px-8 py-8"
           }`}
         >
-          <div className="mx-auto max-w-[46rem]">
+          <div className="mx-auto w-full max-w-[var(--measure-locus-read)]">
             <MarkdownView
               content={props.content}
               reading={props.mode === "reading"}

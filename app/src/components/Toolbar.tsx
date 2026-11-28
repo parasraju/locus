@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 
 const baseBtn =
-  "flex h-8 w-8 items-center justify-center rounded-locus-sm text-locus-ink-secondary transition-colors duration-150 hover:bg-locus-surface-hover hover:text-locus-ink active:scale-95";
+  "flex h-8 w-8 items-center justify-center rounded-locus-sm text-locus-ink-secondary transition-colors duration-150 hover:bg-locus-surface-hover hover:text-locus-ink";
 
 function GroupDivider() {
   return <div className="mx-1 h-4 w-px bg-locus-border" />;
@@ -68,13 +68,13 @@ export function Toolbar({
 }) {
   return (
     <div
-      className={`relative z-30 flex justify-center border-b border-locus-border/50 transition-all duration-200 ${
+      className={`relative z-30 flex justify-center transition-opacity duration-200 ${
         visible
-          ? "translate-y-0 opacity-100"
-          : "pointer-events-none -translate-y-2 opacity-0 h-0 overflow-hidden"
+          ? "opacity-100"
+          : "pointer-events-none h-0 overflow-hidden opacity-0"
       }`}
     >
-      <div className="flex items-center gap-0.5 rounded-locus-lg border border-locus-border bg-locus-surface/90 px-1.5 py-1 shadow-locus-card backdrop-blur-md my-1">
+      <div className="my-2 flex items-center gap-1 rounded-locus-lg border border-locus-border bg-locus-surface px-1 py-1">
         <ToolButton label="Search (Ctrl+P)" onClick={onSearch}>
           <Search size={15} />
         </ToolButton>

@@ -138,12 +138,12 @@ export function Explorer(props: ExplorerProps) {
     return (
       <div key={node.relPath || "/"}>
         <div
-          className={`group relative flex items-center gap-1 rounded-locus-sm py-0.5 pr-1 text-[13px] transition-colors duration-150 ${
+          className={`group relative flex items-center gap-1 rounded-locus-sm py-1 pr-1 text-locus-ui transition-colors duration-150 ${
             isActive
-              ? "bg-locus-accent-soft text-locus-ink"
-              : "text-locus-ink-secondary hover:bg-locus-surface-hover"
+              ? "bg-locus-accent-soft font-medium text-locus-ink"
+              : "text-locus-ink-secondary hover:bg-locus-surface-hover hover:text-locus-ink"
           }`}
-          style={{ paddingLeft: depth * 14 + 6 }}
+          style={{ paddingLeft: depth * 16 + 8 }}
         >
           <button
             className="flex h-5 w-4 items-center justify-center text-locus-ink-muted"
@@ -158,7 +158,7 @@ export function Explorer(props: ExplorerProps) {
               )
             ) : null}
           </button>
-          <span className={node.isDir ? "text-locus-accent/80" : "text-locus-ink-muted"}>
+          <span className={node.isDir ? "text-locus-ink-secondary" : "text-locus-ink-muted"}>
             {node.isDir ? (
               isOpen ? (
                 <FolderOpen size={14} />
@@ -194,19 +194,19 @@ export function Explorer(props: ExplorerProps) {
             )}
           </button>
           {!node.isDir && node.size != null && (
-            <span className="hidden shrink-0 text-[11px] text-locus-ink-muted group-hover:inline">
+            <span className="hidden shrink-0 text-locus-caption text-locus-ink-muted group-hover:inline">
               {formatBytes(node.size)}
             </span>
           )}
           <button
-            className={`hidden shrink-0 text-locus-ink-muted group-hover:inline group-focus-within:inline ${isFav ? "!inline text-locus-warning" : ""}`}
+            className={`invisible shrink-0 text-locus-ink-muted group-hover:visible group-focus-within:visible ${isFav ? "!visible text-locus-warning" : ""}`}
             onClick={() => props.onToggleFavorite(node.relPath)}
             title={isFav ? "Remove favorite" : "Favorite"}
           >
             <Star size={13} fill={isFav ? "currentColor" : "none"} />
           </button>
           <button
-            className="hidden shrink-0 text-locus-ink-muted group-hover:inline group-focus-within:inline"
+            className="invisible shrink-0 text-locus-ink-muted group-hover:visible group-focus-within:visible"
             aria-label="Note actions"
             onClick={(e) => {
               e.stopPropagation();
@@ -220,7 +220,7 @@ export function Explorer(props: ExplorerProps) {
 
         {menuFor === node.relPath && (
           <div
-            className="locus-anim-pop z-20 ml-6 mt-0.5 flex flex-col gap-0.5 rounded-locus-md border border-locus-border bg-locus-surface p-1 text-[12px] shadow-locus-card"
+            className="locus-anim-pop z-20 ml-6 mt-1 flex flex-col gap-0.5 rounded-locus-md border border-locus-border bg-locus-surface p-1 text-locus-meta shadow-locus-pop"
             onClick={(e) => e.stopPropagation()}
           >
             {node.isDir && (
@@ -246,7 +246,7 @@ export function Explorer(props: ExplorerProps) {
     .map((f) => (
       <button
         key={f}
-        className="flex w-full items-center gap-2 rounded-locus-sm px-2 py-1 text-[13px] text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
+        className="flex w-full items-center gap-2 rounded-locus-sm px-2 py-1 text-locus-ui text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
         onClick={() => props.onOpen(f)}
         title={f}
       >
@@ -259,16 +259,16 @@ export function Explorer(props: ExplorerProps) {
     <div className="flex h-full flex-col bg-locus-sidebar">
       <div className="px-3 pb-2 pt-3">
         <button
-          className="flex w-full items-center gap-2 rounded-locus-md px-2 py-1.5 transition-colors hover:bg-locus-surface-hover"
+          className="flex w-full items-center gap-2 rounded-locus-md px-2 py-2 transition-colors hover:bg-locus-surface-hover"
           onClick={() => setSettingsOpen((s) => !s)}
         >
           <img
             src={icon}
             alt="Locus"
-            className="h-6 w-6 rounded-locus-sm"
+            className="h-6 w-6 rounded-locus-md"
             draggable={false}
           />
-          <span className="flex-1 truncate text-left text-[13px] font-semibold text-locus-ink">
+          <span className="flex-1 truncate text-left text-locus-ui font-semibold text-locus-ink">
             {props.vaultName}
           </span>
           <ChevronDown size={14} className="text-locus-ink-muted" />
@@ -279,7 +279,7 @@ export function Explorer(props: ExplorerProps) {
         <div className="relative">
           <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-locus-ink-muted" />
           <input
-            className="w-full rounded-locus-md border border-locus-border bg-locus-surface py-1.5 pl-8 pr-7 text-[13px] text-locus-ink placeholder:text-locus-ink-muted"
+            className="h-8 w-full rounded-locus-md border border-locus-border bg-locus-surface pl-8 pr-7 text-locus-ui text-locus-ink placeholder:text-locus-ink-muted"
             placeholder="Filter files…"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
@@ -294,16 +294,16 @@ export function Explorer(props: ExplorerProps) {
             </button>
           )}
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-1.5">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           <button
-            className="flex items-center justify-center gap-1.5 rounded-locus-md border border-locus-border bg-locus-surface py-1.5 text-[12px] font-medium text-locus-ink-secondary transition-colors hover:border-locus-accent hover:text-locus-ink"
+            className="flex h-8 items-center justify-center gap-2 rounded-locus-md border border-locus-border bg-locus-surface text-locus-meta font-medium text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
             onClick={() => props.onNewNote("")}
             title="New note (Ctrl+N)"
           >
             <FilePlus2 size={13} /> Note
           </button>
           <button
-            className="flex items-center justify-center gap-1.5 rounded-locus-md border border-locus-border bg-locus-surface py-1.5 text-[12px] font-medium text-locus-ink-secondary transition-colors hover:border-locus-accent hover:text-locus-ink"
+            className="flex h-8 items-center justify-center gap-2 rounded-locus-md border border-locus-border bg-locus-surface text-locus-meta font-medium text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
             onClick={() => props.onNewFolder("")}
             title="New folder"
           >
@@ -314,19 +314,19 @@ export function Explorer(props: ExplorerProps) {
 
       {favoritesRows.length > 0 && (
         <div className="mt-3 px-1">
-          <SectionLabel icon={<Star size={11} />} label="Favorites" />
+          <SectionLabel icon={<Star size={12} />} label="Favorites" />
           <div className="flex flex-col gap-0.5 px-1.5">{favoritesRows}</div>
         </div>
       )}
 
       {recentNotes.length > 0 && !filter && (
         <div className="mt-3 px-1">
-          <SectionLabel icon={<Clock size={11} />} label="Recent" />
+          <SectionLabel icon={<Clock size={12} />} label="Recent" />
           <div className="flex flex-col gap-0.5 px-1.5">
             {recentNotes.map((f) => (
               <button
                 key={f.relPath}
-                className={`flex items-center gap-2 truncate rounded-locus-sm px-2 py-1 text-[13px] transition-colors hover:bg-locus-surface-hover ${
+                className={`flex items-center gap-2 truncate rounded-locus-sm px-2 py-1 text-locus-ui transition-colors hover:bg-locus-surface-hover ${
                   f.relPath === props.activeRelPath
                     ? "bg-locus-accent-soft text-locus-ink"
                     : "text-locus-ink-secondary"
@@ -348,12 +348,12 @@ export function Explorer(props: ExplorerProps) {
         {sortChildren(tree, "name").map((c) => renderRow(c, 0))}
         {props.files.length === 0 && (
           <div className="flex flex-col items-center px-4 py-10 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-locus-lg bg-locus-accent-soft text-locus-accent">
+            <div className="flex h-12 w-12 items-center justify-center rounded-locus-lg bg-locus-accent-soft text-locus-accent-text">
               <FilePlus2 size={20} />
             </div>
-            <p className="mt-3 text-[13px] text-locus-ink-secondary">Vault is empty</p>
+            <p className="mt-3 text-locus-ui text-locus-ink-secondary">Vault is empty</p>
             <button
-              className="mt-2 text-[13px] font-medium text-locus-accent hover:underline"
+              className="mt-2 text-locus-ui font-medium text-locus-accent-text hover:underline"
               onClick={() => props.onNewNote("")}
             >
               Create your first note
@@ -364,7 +364,7 @@ export function Explorer(props: ExplorerProps) {
 
       <div className="border-t border-locus-border p-2">
         <button
-          className="flex w-full items-center gap-2 rounded-locus-md px-2 py-1.5 text-[13px] text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
+          className="flex w-full items-center gap-2 rounded-locus-md px-2 py-2 text-locus-ui text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
           onClick={() => setSettingsOpen((s) => !s)}
         >
           <Settings size={15} className="text-locus-ink-muted" />
@@ -375,7 +375,7 @@ export function Explorer(props: ExplorerProps) {
 
       {settingsOpen && (
         <div
-          className="absolute bottom-14 left-2 z-30 w-56 locus-anim-pop rounded-locus-md border border-locus-border bg-locus-surface p-1 shadow-locus-pop"
+          className="absolute bottom-14 left-2 z-30 w-56 locus-anim-pop rounded-locus-lg border border-locus-border bg-locus-surface p-1 shadow-locus-pop"
           onClick={(e) => e.stopPropagation()}
         >
           <MenuItem label={props.dark ? "Light theme" : "Dark theme"} icon={<Palette size={13} />} onClick={() => { props.onToggleTheme(); setSettingsOpen(false); }} />
@@ -388,7 +388,7 @@ export function Explorer(props: ExplorerProps) {
 
 function SectionLabel({ icon, label }: { icon: ReactNode; label: string }) {
   return (
-    <div className="flex items-center gap-1.5 px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-locus-ink-muted">
+    <div className="locus-section-label">
       {icon}
       {label}
     </div>
@@ -408,7 +408,7 @@ function MenuItem({
 }) {
   return (
     <button
-      className={`flex items-center gap-2 rounded-locus-sm px-2 py-1.5 text-left text-[12px] transition-colors ${
+      className={`flex items-center gap-2 rounded-locus-sm px-2 py-2 text-left text-locus-meta transition-colors ${
         danger
           ? "text-locus-danger hover:bg-locus-danger/10"
           : "text-locus-ink-secondary hover:bg-locus-surface-hover hover:text-locus-ink"
