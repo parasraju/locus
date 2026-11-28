@@ -98,6 +98,8 @@ async function getSetting(key, fallback) {
 // ---------------------------------------------------------------------------
 let activeVault = null;
 let watcher = null;
+let watcherTimer = null;
+let watcherPending = [];
 let cachedEntries = [];
 let contentCache = new Map();
 let contentCacheOrder = [];
@@ -174,6 +176,73 @@ async function refreshIndex() {
   contentCacheOrder = [];
 }
 
+function useVault(root) {
+  activeVault = root;
+}
+
+function listEntries() {
+  return cachedEntries;
+}
+
+function noteCacheContent(relPath) {
+  const entry = contentCache.get(relPath);
+  return entry ? entry.content : null;
+}
+
+function eventRelPath(absPath) {
+  if (!activeVault || typeof absPath !== "string") return null;
+  const rel = path.relative(activeVault, absPath);
+  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) return null;
+  const relPath = rel.split(path.sep).join("/");
+  if (relPath.split("/").some((part) => isIgnored(part))) return null;
+  return relPath;
+}
+
+function removeIndexed(relPath, asDir) {
+  const prefix = relPath + "/";
+  cachedEntries = cachedEntries.filter((entry) => {
+    const drop = entry.relPath === relPath || (asDir && entry.relPath.startsWith(prefix));
+    if (drop) dropCache(entry.relPath);
+    return !drop;
+  });
+}
+
+async function applyIndexEvent(event, absPath) {
+  if (!activeVault) return;
+  const relPath = eventRelPath(absPath);
+  if (!relPath) return;
+
+  if (event === "unlink" || event === "unlinkDir") {
+    const asDir =
+      event === "unlinkDir" ||
+      cachedEntries.some((entry) => entry.relPath === relPath && entry.isDir);
+    removeIndexed(relPath, asDir);
+    return;
+  }
+
+  let stat;
+  try {
+    stat = await fsp.stat(absPath);
+  } catch {
+    removeIndexed(relPath, event === "addDir");
+    return;
+  }
+
+  const name = path.basename(relPath);
+  if (stat.isDirectory()) {
+    if (!cachedEntries.some((entry) => entry.relPath === relPath)) {
+      cachedEntries.push({ relPath, name, isDir: true });
+    }
+    return;
+  }
+
+  const next = { relPath, name, isDir: false, size: stat.size, mtime: stat.mtimeMs };
+  const index = cachedEntries.findIndex((entry) => entry.relPath === relPath);
+  if (index >= 0) cachedEntries[index] = next;
+  else cachedEntries.push(next);
+  if (event === "change" || event === "add") dropCache(relPath);
+}
+
 // LRU content cache helpers
 function cacheGet(relPath) {
   const entry = contentCache.get(relPath);
@@ -182,6 +251,12 @@ function cacheGet(relPath) {
   if (idx >= 0) contentCacheOrder.splice(idx, 1);
   contentCacheOrder.push(relPath);
   return entry;
+}
+
+function dropCache(relPath) {
+  contentCache.delete(relPath);
+  const idx = contentCacheOrder.indexOf(relPath);
+  if (idx >= 0) contentCacheOrder.splice(idx, 1);
 }
 
 function cacheSet(relPath, entry) {
@@ -219,9 +294,7 @@ async function writeFileAtomic(relPath, content) {
   const tmp = path.join(dir, `.locus-tmp-${process.pid}-${Date.now()}.tmp`);
   await fsp.writeFile(tmp, content, "utf8");
   await fsp.rename(tmp, full);
-  contentCache.delete(relPath);
-  const idx = contentCacheOrder.indexOf(relPath);
-  if (idx >= 0) contentCacheOrder.splice(idx, 1);
+  dropCache(relPath);
 }
 
 function ensureSafeName(name) {
@@ -423,30 +496,41 @@ function registerIpc() {
 // Watcher (PRD FR-02.5) — OS fs events, debounced broadcast
 // ---------------------------------------------------------------------------
 function startWatcher() {
-  if (!activeVault || watcher) return;
-  let timer = null;
-  watcher = chokidar
-    .watch(activeVault, {
-      ignored: (p) => {
-        const rel = path.relative(activeVault, p);
-        const parts = rel.split(path.sep);
-        return parts.some((part) => isIgnored(part));
-      },
-      ignoreInitial: true,
-      depth: 24,
-    })
-    .on("all", () => {
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
-        await refreshIndex();
-        for (const win of BrowserWindow.getAllWindows()) {
-          win.webContents.send("fs:changed");
-        }
-      }, 400);
-    });
+  if (!activeVault || watcher) return Promise.resolve();
+  const root = activeVault;
+  return new Promise((resolve) => {
+    watcher = chokidar
+      .watch(root, {
+        ignored: (candidate) => {
+          const rel = path.relative(root, candidate);
+          return rel.split(path.sep).some((part) => isIgnored(part));
+        },
+        ignoreInitial: true,
+        depth: 24,
+      })
+      .on("ready", () => resolve())
+      .on("all", (event, filePath) => {
+        watcherPending.push({ event, filePath });
+        clearTimeout(watcherTimer);
+        watcherTimer = setTimeout(async () => {
+          const batch = watcherPending.splice(0, watcherPending.length);
+          for (const item of batch) {
+            await applyIndexEvent(item.event, item.filePath);
+          }
+          for (const win of BrowserWindow.getAllWindows()) {
+            win.webContents.send("fs:changed");
+          }
+        }, 400);
+      });
+  });
 }
 
 async function closeVaultInternal() {
+  if (watcherTimer) {
+    clearTimeout(watcherTimer);
+    watcherTimer = null;
+  }
+  watcherPending = [];
   if (watcher) {
     await watcher.close();
     watcher = null;
@@ -574,4 +658,14 @@ process.on("uncaughtException", (err) => {
   app.exit(1);
 });
 
-module.exports = { walkVault };
+module.exports = {
+  walkVault,
+  applyIndexEvent,
+  closeVault: closeVaultInternal,
+  listEntries,
+  noteCacheContent,
+  readNote,
+  refreshIndex,
+  startWatcher,
+  useVault,
+};
