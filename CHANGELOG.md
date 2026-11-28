@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-11-28
+
+### Changed
+
+- The shell uses a 4px spacing grid, shared radii, and one frame colour. App chrome uses the system UI font. The editor is 16px on a 1.7 line height, in a 40rem wrapping column. Text meets WCAG AA in light and dark. See [docs/design/visual-language.md](https://github.com/parasraju/locus/blob/main/docs/design/visual-language.md) ([#18](https://github.com/parasraju/locus/pull/18)).
+- Keyboard focus uses one accent ring. A reduced-motion preference turns the entrance animations off ([#12](https://github.com/parasraju/locus/pull/12)).
+- The README links to GitHub Releases for the Windows installer and the portable build.
+
+### Fixed
+
+- Trash keeps each note's original path, so two notes with the same name trashed on the same day both remain ([#11](https://github.com/parasraju/locus/pull/11), fixes [#1](https://github.com/parasraju/locus/issues/1)).
+- Vault indexing and the file watcher skip `node_modules` and the other ignored folders ([#17](https://github.com/parasraju/locus/pull/17), fixes [#2](https://github.com/parasraju/locus/issues/2)).
+- Note titles, frontmatter, and the first line of a callout accept CRLF ([#5](https://github.com/parasraju/locus/issues/5)).
+- Saving a note updates that note in the file list and the content cache. It does not re-walk the vault ([#3](https://github.com/parasraju/locus/issues/3)).
+- A callout keeps its body, and a title on the marker line stays the title ([#15](https://github.com/parasraju/locus/pull/15)).
+- Opening a vault lists files and opens Welcome ([#15](https://github.com/parasraju/locus/pull/15)).
+- Task checkboxes toggle, including `*` and `+` ([#15](https://github.com/parasraju/locus/pull/15)).
+- Saving or leaving a note keeps the last keystrokes on that note ([#15](https://github.com/parasraju/locus/pull/15)).
+- Ctrl+E cycles source, split, and reading. Ctrl+Shift+L toggles the theme more than once. Typing after Ctrl+O stays in file mode ([#15](https://github.com/parasraju/locus/pull/15)).
+- Wikilink completion inserts the link once, and a wikilink in the preview opens the note ([#15](https://github.com/parasraju/locus/pull/15)).
+- Tags inside code are not tags. Renaming a note keeps the favorite. Icon buttons that were hover-only work from the keyboard ([#15](https://github.com/parasraju/locus/pull/15)).
+
+## [0.1.0] - 2026-08-07
+
+### Added
+
+- First public build of the local-first Markdown workspace. Notes are plain `.md` files, with live preview, wikilinks, callouts, KaTeX, Mermaid, and a keyboard-first command palette.
