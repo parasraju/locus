@@ -97,6 +97,10 @@ async function getSetting(key, fallback) {
 // Active vault state
 // ---------------------------------------------------------------------------
 let activeVault = null;
+let appReadyToWindowMs = 0;
+let elapsedMs;
+let formatVaultOpenTiming;
+let monotonicNow;
 let watcher = null;
 let watcherTimer = null;
 let watcherPending = [];
@@ -410,19 +414,37 @@ function registerIpc() {
   });
 
   ipcMain.handle("vault:open", async (_e, vaultPath) => {
+    const openStart = monotonicNow();
     const resolved = path.resolve(assertString(vaultPath, "vaultPath"));
     const stat = await fsp.stat(resolved);
     if (!stat.isDirectory()) throw new Error("Not a folder");
     await closeVaultInternal();
     activeVault = resolved;
+    const settingsStart = monotonicNow();
     await readSettings();
+    const settingsMs = elapsedMs(settingsStart);
+    const walkStart = monotonicNow();
     await refreshIndex();
+    const walkVaultMs = elapsedMs(walkStart);
     const recents = settingsCache?.recentVaults ?? [];
     writeSettings({
       recentVaults: [resolved, ...recents.filter((p) => p !== resolved)].slice(0, 25),
     });
+    const watcherStart = monotonicNow();
     startWatcher();
-    return { path: resolved, count: cachedEntries.filter((e) => !e.isDir).length };
+    const watcherMs = elapsedMs(watcherStart);
+    const fileCount = cachedEntries.filter((e) => !e.isDir).length;
+    console.info(
+      formatVaultOpenTiming({
+        windowMs: appReadyToWindowMs,
+        settingsMs,
+        walkVaultMs,
+        watcherMs,
+        vaultOpenMs: elapsedMs(openStart),
+        fileCount,
+      }),
+    );
+    return { path: resolved, count: fileCount };
   });
 
   ipcMain.handle("vault:close", async () => {
@@ -619,9 +641,12 @@ function buildMenu(win) {
 let isQuitting = false;
 
 app.whenReady().then(async () => {
+  const readyAt = performance.now();
+  ({ elapsedMs, formatVaultOpenTiming, monotonicNow } = await import("./startupTiming.js"));
   await readSettings();
   registerIpc();
   const win = createWindow();
+  appReadyToWindowMs = elapsedMs(readyAt);
   buildMenu(win);
 
   if (!IS_DEV) {

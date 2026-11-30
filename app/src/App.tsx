@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { elapsedMs, formatFirstNoteTiming, monotonicNow } from "../electron/startupTiming.js";
 import { api, hasApi } from "./api";
 import type { Command, EditorMode, FlatEntry, Tab, Theme } from "./types";
 import { applyTaskToggle, todayIso } from "./lib/format";
@@ -51,6 +52,11 @@ export default function App() {
   const [toolbarFocusWithin, setToolbarFocusWithin] = useState(false);
   const editorRef = useRef<EditorPaneHandle | null>(null);
   const vaultOpenRef = useRef(false);
+  const firstNoteRender = useRef<{
+    started: ReturnType<typeof monotonicNow>;
+    relPath: string;
+  } | null>(null);
+  const [firstNoteRenderId, setFirstNoteRenderId] = useState(0);
 
   const dark = theme === "dark" || (theme === "system" && systemPrefersDark());
 
@@ -90,6 +96,13 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vault]);
 
+  useEffect(() => {
+    const mark = firstNoteRender.current;
+    if (!mark) return;
+    firstNoteRender.current = null;
+    console.info(formatFirstNoteTiming(elapsedMs(mark.started)));
+  }, [firstNoteRenderId]);
+
   const toast = useCallback((message: string, kind: "info" | "error" = "info") => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, message, kind }]);
@@ -113,6 +126,7 @@ export default function App() {
   }
 
   function closeVault() {
+    firstNoteRender.current = null;
     vaultOpenRef.current = false;
     setFiles([]);
     setTabs([]);
@@ -127,6 +141,7 @@ export default function App() {
   async function openVault(path: string) {
     try {
       const res = await api().vault.open(path);
+      const openedAt = monotonicNow();
       vaultOpenRef.current = true;
       setVault(res.path);
       setTabs([]);
@@ -136,9 +151,15 @@ export default function App() {
       const list = await refreshFiles();
       const welcome = list.find((f) => !f.isDir && f.name === "Welcome.md");
       const first = list.find((f) => !f.isDir && f.name.endsWith(".md"));
-      if (welcome) await openNote(welcome.relPath);
-      else if (first) await openNote(first.relPath);
+      const note = welcome ?? first;
+      if (!note) {
+        firstNoteRender.current = null;
+        return;
+      }
+      firstNoteRender.current = { started: openedAt, relPath: note.relPath };
+      await openNote(note.relPath);
     } catch (e) {
+      firstNoteRender.current = null;
       toast(String((e as Error).message ?? e), "error");
     }
   }
@@ -158,7 +179,11 @@ export default function App() {
       contentRef.current = c ?? "";
       setDirty(false);
       dirtyRef.current = false;
+      if (firstNoteRender.current?.relPath === relPath) {
+        setFirstNoteRenderId((id) => id + 1);
+      }
     } catch (e) {
+      if (firstNoteRender.current?.relPath === relPath) firstNoteRender.current = null;
       toast(String((e as Error).message ?? e), "error");
     }
   }
