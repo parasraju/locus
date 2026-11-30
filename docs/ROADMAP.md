@@ -6,14 +6,13 @@ This file is the ordered list of Locus work, including work that already ships. 
 
 Pick up these open `locus-bot` issues in this order.
 
-1. [Trash overwrites a same-named note trashed on the same day](https://github.com/parasraju/locus/issues/1). Bug.
-2. [Vault walker indexes node_modules and other ignored folders](https://github.com/parasraju/locus/issues/2). Bug and performance.
-3. [Every save re-walks the whole vault and empties the content cache](https://github.com/parasraju/locus/issues/3). Performance.
-4. [Vault search pane (slice 1): search all notes from a sidebar pane](https://github.com/parasraju/locus/issues/4). Feature.
-5. [Note titles are wrong for files with Windows line endings](https://github.com/parasraju/locus/issues/5). Bug.
-6. [Trash view and restore (slice 1): list and restore trashed notes](https://github.com/parasraju/locus/issues/6). Feature. This issue depends on #1.
-7. [Templates (slice 1): insert a note from the Templates folder](https://github.com/parasraju/locus/issues/7). Feature.
-8. [Add a CI workflow that runs typecheck and build on pull requests](https://github.com/parasraju/locus/issues/8). Infra.
+1. [Vault search pane (slice 1): search all notes from a sidebar pane](https://github.com/parasraju/locus/issues/4). Feature.
+2. [Large-note preview re-parses the whole note on every edit](https://github.com/parasraju/locus/issues/13). Performance.
+3. [Log a startup timing breakdown when a vault opens](https://github.com/parasraju/locus/issues/22). Performance.
+4. [Trash view and restore (slice 1): list and restore trashed notes](https://github.com/parasraju/locus/issues/6). Feature.
+5. [Templates (slice 1): insert a note from the Templates folder](https://github.com/parasraju/locus/issues/7). Feature.
+6. [Broken wikilinks do not offer to create the missing note](https://github.com/parasraju/locus/issues/14). Bug. The UI for creating the note needs Locus Designer's input.
+7. [Add a startup benchmark script for the 10,000-file corpus](https://github.com/parasraju/locus/issues/23). Performance. This issue depends on #22.
 
 ## Next
 
@@ -89,7 +88,7 @@ These docs and infra items come after the milestones above.
 
 - Add a root `LICENSE` file that matches the MIT license named in `app/package.json`.
 - Add `CONTRIBUTING.md` and the FAQ. Another bot owns both. This list only records them.
-- Add release automation that publishes the installers by running `electron-builder` from the `dist` scripts. Issue #8 runs typecheck and the Vite build.
+- `.github/workflows/release.yml` publishes the Windows installers. A push to `main` that changes `app/package.json`, or a `workflow_dispatch`, starts the `release` job on `windows-latest`. The job reads the version from `app/package.json`. If tag `v` plus that version already exists, it does not package or publish. Otherwise it runs `npm ci`, `npm test`, and `npm run dist` in `app/`, writes that version's `CHANGELOG.md` section as the release body, and uploads `app/release/Locus Setup *.exe` and `app/release/Locus *.exe`. macOS and Linux publishing are still missing. Signing is off: the job sets `CSC_IDENTITY_AUTO_DISCOVERY` to false, and `win.signAndEditExecutable` in `app/package.json` is false.
 
 ## Shipped
 
@@ -98,7 +97,7 @@ These parts run in the app today.
 - Tabs. `App.tsx` keeps open notes in `tabs`. Ctrl+W or Cmd+W closes the active tab.
 - Command palette. Ctrl+P or Cmd+P opens `CommandPalette`. Ctrl+O or Cmd+O opens the file list in that palette.
 - Daily note. The command `Open daily note` runs `openDaily`. That function opens `YYYY-MM-DD.md` in the vault root and creates that file when it is missing.
-- Trash. Choosing Delete in `Explorer` runs `deleteFile`. That function asks for confirmation, then calls `api().fs.trash`. `trashPath` in `app/electron/main.cjs` moves the file to `.locus/trash/` under a `YYYY-MM-DD` folder. The destination name is the original file name.
+- Trash. Choosing Delete in `Explorer` runs `deleteFile`. That function asks for confirmation, then calls `api().fs.trash`. `trashPath` in `app/electron/main.cjs` calls `moveToTrash` in `app/electron/trash.cjs`. The destination is `.locus/trash/<YYYY-MM-DD>/<original relative path>`. If that path is already in today's trash, the day folder is `<YYYY-MM-DD>-2`, then `-3`.
 - Wikilink rewrite. `renameFile` calls `api().fs.rename`. `rewriteLinks` in `app/electron/main.cjs` updates `[[Old]]` and `[[Old|alias]]` to the new base name.
 - Outline. The Outline tab in `RightPanel` lists headings from `extractHeadings`. `outlineJump` scrolls the source editor to that heading when the source view is open.
 - Backlinks. The Links tab renders `BacklinkList`, which calls `api().search.notes`.
@@ -108,6 +107,14 @@ These parts run in the app today.
 - Save. `scheduleSave` writes the note 800 ms after a change. Ctrl+S and the command `Save note` call `requestSave`.
 - Vault. `VaultGate` opens a folder or creates one. `api().vault.open` uses that folder as the vault.
 - Theme. `toggleTheme` cycles dark, light, and system.
+- Ignored folders. `isIgnored` returns true for every name in `IGNORED_DIRS`, including `node_modules`. `walkVault` skips those entries, and `startWatcher` uses the same check. [#17](https://github.com/parasraju/locus/pull/17).
+- Save index. `startWatcher` applies each event with `applyIndexEvent` instead of `refreshIndex`. A change updates that one path in `cachedEntries` and drops only that path from `contentCache`. `vault:open`, `fs:rename`, and `fs:trash` still call `refreshIndex`. [#20](https://github.com/parasraju/locus/pull/20).
+- CRLF notes. `titleOf` in `app/electron/noteTitle.cjs` and in `app/src/lib/format.ts` reads a CRLF frontmatter fence. `stripFrontmatter` uses the same fence. `stripTrailingCr` in `app/src/lib/remarkPlugins.ts` drops a trailing `\r` before `splitCallout` matches the marker line. [#19](https://github.com/parasraju/locus/pull/19).
+- Same-day trash. [#11](https://github.com/parasraju/locus/pull/11). Two notes with the same file name, `a/Ideas.md` and `b/Ideas.md`, both stay under that day's folder because the destination keeps the relative path.
+- Focus. `:focus-visible` in `app/src/styles.css` uses `outline: 2px solid var(--color-locus-accent)` and `outline-offset: 2px`. `@media (prefers-reduced-motion: reduce)` sets `animation: none` on `.locus-anim-fade`, `.locus-anim-pop`, and `.locus-anim-rise`. [#12](https://github.com/parasraju/locus/pull/12).
+- Visual polish. `app/src/styles.css` keeps one token scale for both themes. Dark is the `@theme` default. `[data-theme="light"]` overrides those names. [#18](https://github.com/parasraju/locus/pull/18).
+- CI. The `check` job in `.github/workflows/ci.yml` runs on `pull_request` and on push to `main`. On `ubuntu-latest` with Node 22, in `app/`, it runs `npm ci`, `npm run typecheck`, a Chrome version check, `npm test`, and `npm run build`. [#15](https://github.com/parasraju/locus/pull/15).
+- Windows release. `app/package.json` version is `0.2.0`. The `release` job in `.github/workflows/release.yml` runs `npm run dist` (`npm run build && electron-builder --win --publish never`) and uploads the NSIS and portable exes. [#21](https://github.com/parasraju/locus/pull/21).
 
 ## How this file is kept
 
