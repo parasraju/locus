@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { FlatEntry } from "../types";
+import { matchesFilename, visibleRelPaths, type FilterNode } from "../lib/explorerFilter";
 import { formatBytes } from "../lib/format";
 import icon from "../assets/icon.png";
 import {
@@ -61,6 +62,14 @@ function buildTree(entries: FlatEntry[]): TreeNode {
   return root;
 }
 
+function toFilterNode(node: TreeNode): FilterNode {
+  return {
+    relPath: node.relPath,
+    name: node.name,
+    children: [...node.children.values()].map(toFilterNode),
+  };
+}
+
 function sortChildren(node: TreeNode, by: "name" | "mtime"): TreeNode[] {
   const arr = Array.from(node.children.values());
   arr.sort((a, b) => {
@@ -97,6 +106,10 @@ export function Explorer(props: ExplorerProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const tree = useMemo(() => buildTree(props.files), [props.files]);
+  const visiblePaths = useMemo(
+    () => visibleRelPaths([...tree.children.values()].map(toFilterNode), filter),
+    [tree, filter],
+  );
 
   const recentNotes = useMemo(() => {
     return props.files
@@ -130,10 +143,12 @@ export function Explorer(props: ExplorerProps) {
   }
 
   function renderRow(node: TreeNode, depth: number): ReactNode {
+    if (visiblePaths && !visiblePaths.has(node.relPath)) return null;
     const isActive = node.relPath === props.activeRelPath;
     const isFav = props.favorites.includes(node.relPath);
-    const isOpen = expanded.has(node.relPath);
     const children = sortChildren(node, "name");
+    const childVisible = (child: TreeNode) => !visiblePaths || visiblePaths.has(child.relPath);
+    const isOpen = expanded.has(node.relPath) || (visiblePaths !== null && children.some(childVisible));
 
     return (
       <div key={node.relPath || "/"}>
@@ -236,13 +251,14 @@ export function Explorer(props: ExplorerProps) {
           </div>
         )}
 
-        {node.isDir && isOpen && children.map((c) => renderRow(c, depth + 1))}
+        {node.isDir && isOpen && children.filter(childVisible).map((c) => renderRow(c, depth + 1))}
       </div>
     );
   }
 
   const favoritesRows = props.favorites
     .filter((f) => props.files.some((e) => e.relPath === f))
+    .filter((f) => matchesFilename(f.split("/").pop() ?? f, filter))
     .map((f) => (
       <button
         key={f}
@@ -319,7 +335,7 @@ export function Explorer(props: ExplorerProps) {
         </div>
       )}
 
-      {recentNotes.length > 0 && !filter && (
+      {recentNotes.length > 0 && !filter.trim() && (
         <div className="mt-3 px-1">
           <SectionLabel icon={<Clock size={12} />} label="Recent" />
           <div className="flex flex-col gap-0.5 px-1.5">
@@ -346,7 +362,23 @@ export function Explorer(props: ExplorerProps) {
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2">
         {sortChildren(tree, "name").map((c) => renderRow(c, 0))}
-        {props.files.length === 0 && (
+        {visiblePaths && visiblePaths.size === 0 && (
+          <div className="flex flex-col items-center px-4 py-10 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-locus-lg bg-locus-accent-soft text-locus-accent-text">
+              <Search size={20} />
+            </div>
+            <p className="mt-3 break-words text-locus-ui text-locus-ink-secondary">
+              No files match “{filter.trim()}”
+            </p>
+            <button
+              className="mt-2 text-locus-ui font-medium text-locus-accent-text hover:underline"
+              onClick={() => setFilter("")}
+            >
+              Clear filter
+            </button>
+          </div>
+        )}
+        {!visiblePaths && props.files.length === 0 && (
           <div className="flex flex-col items-center px-4 py-10 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-locus-lg bg-locus-accent-soft text-locus-accent-text">
               <FilePlus2 size={20} />
