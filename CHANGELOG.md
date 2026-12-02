@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Opening a vault logs one console line. The fields are the time from app ready until the window is created, the time to read settings, and the time to walk the vault. The line also records the time until the watcher call returns, the open handler total, and the file count. The renderer logs the time from the open call returning until the first note is committed ([#26](https://github.com/parasraju/locus/pull/26)).
+
+### Fixed
+
+- The sidebar filter hides files that do not match the query. The match is a case-insensitive substring of the filename. A folder stays visible when its own name matches. It also stays visible when a file inside it matches. Favorites use the same match. When nothing matches, the sidebar shows "No files match" and a Clear filter button ([#27](https://github.com/parasraju/locus/pull/27)).
+
 ## [0.2.0] - 2026-11-28
 
 ### Changed

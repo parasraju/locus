@@ -18,7 +18,8 @@
   [![CodeMirror](https://img.shields.io/badge/CodeMirror-6-D70000?logo=codemirror&logoColor=white)](https://codemirror.net)
   [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
   [![Tailwind](https://img.shields.io/badge/Tailwind-CSS-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
-  [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+  [![License](https://img.shields.io/badge/License-MIT-green.svg)](#license)
+  [![CI](https://github.com/parasraju/locus/actions/workflows/ci.yml/badge.svg)](https://github.com/parasraju/locus/actions/workflows/ci.yml)
 
 </div>
 
@@ -41,8 +42,16 @@ Designed for people who think in plain text: fast, keyboard-first, and calm.
 - **Command palette** — `Ctrl+P` for commands, `/` to jump straight to notes.
 - **Sidebar** — collapsible folder tree, favorites, recent notes, and vault filter.
 - **Right panel** — outline, backlinks, and per-note properties (tags, word count, reading time).
-- **Dark glass UI** — calm matte design with soft shadows and smooth 150–200ms animations.
+- **Light and dark themes.** Dark is the default. System follows the OS color scheme. Spacing uses a 4px grid. Text contrast meets WCAG AA, at least 4.5:1. Keyboard focus uses one accent ring. A reduced-motion preference turns the entrance animations off.
 - **Local & private** — nothing leaves your machine. No account, no telemetry.
+
+## What's new
+
+Version 0.2.0 is dated 2026-11-28. The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+- Light and dark themes use a 4px spacing grid. Text contrast meets WCAG AA. Keyboard focus uses one accent ring. Reduced motion turns the entrance animations off.
+- Trash keeps each note's original path. Two notes with the same name trashed on the same day both remain.
+- Vault indexing and the file watcher skip `node_modules` and the other ignored folders.
 
 ## Download
 
