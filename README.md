@@ -58,6 +58,33 @@ Version 0.2.0 is dated 2026-11-28. The full list is in [CHANGELOG.md](CHANGELOG.
 Grab the latest installer or portable build from the
 [Releases page](https://github.com/parasraju/locus/releases).
 
+## Set up, run, and test
+
+Use Node 22. Run these commands in the `app` directory. CI uses the same install, typecheck, test, and build commands.
+
+```bash
+cd app
+npm ci
+npm run dev:electron
+```
+
+`npm run dev:electron` starts Vite, then Electron. `npm run dev` starts Vite only. Open a vault from the Electron window.
+
+```bash
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+`npm test` runs `node --test`. The smoke test needs Chrome or Chromium. `npm start` runs Electron on the output of `npm run build`.
+
+```bash
+npm run dist
+```
+
+`npm run dist` builds the app, then packages the Windows installer with `electron-builder --win --publish never`.
+
 ## License
 
 MIT
