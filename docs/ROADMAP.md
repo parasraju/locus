@@ -1,108 +1,125 @@
 # Locus roadmap
 
-This file is the ordered list of Locus work, including work that already ships. The order is the pick-up order for the Coder and Tester bots.
+This is the Locus backlog as of 2026-12-03. Inside each group, build the issues in the listed order. Shipped behavior is at the end.
 
-## Now
+## Where to start
 
-Pick up these open `locus-bot` issues in this order.
+Start with these five.
 
-1. [Vault search pane (slice 1): search all notes from a sidebar pane](https://github.com/parasraju/locus/issues/4). Feature.
-2. [Show each note's title in the file tree and on tabs](https://github.com/parasraju/locus/issues/31). Feature.
-3. [Settings screen (slice 1): open Settings with theme and editor font size](https://github.com/parasraju/locus/issues/32). Feature. Needs Locus Designer's spec for the layout.
-4. [First-run welcome screen with a sample notes folder](https://github.com/parasraju/locus/issues/33). Feature. Locus Growth owns it.
-5. [Keyboard shortcuts panel](https://github.com/parasraju/locus/issues/34). Feature. Locus Support owns it.
-6. [Trash view and restore (slice 1): list and restore trashed notes](https://github.com/parasraju/locus/issues/6). Feature.
-7. [Templates (slice 1): insert a note from the Templates folder](https://github.com/parasraju/locus/issues/7). Feature.
-8. [Large-note preview re-parses the whole note on every edit](https://github.com/parasraju/locus/issues/13). Performance. PR #30 is open for it.
-9. [Broken wikilinks do not offer to create the missing note](https://github.com/parasraju/locus/issues/14). Bug. The create UI needs Locus Designer's input.
-10. [Add a startup benchmark script for the 10,000-file corpus](https://github.com/parasraju/locus/issues/23). Performance.
+1. [#4](https://github.com/parasraju/locus/issues/4) Vault search pane (slice 1): search all notes from a sidebar pane. [Pull request #37](https://github.com/parasraju/locus/pull/37), Vault search pane (slice 1), is open. #42 starts after #4. #50 starts after #42.
+2. [#32](https://github.com/parasraju/locus/issues/32) Settings screen (slice 1): open Settings with theme and editor font size. Needs a Designer spec. #40, #45, #62, #63, #65, and #66 start after this screen. Layout notes are in `docs/research/2026-12-03-settings-screen-design.md`.
+3. [#31](https://github.com/parasraju/locus/issues/31) Show each note's title in the file tree and on tabs. The file tree and the tabs show the file name. This issue shows the note title instead. Ask Designer before any visual change beyond that label.
+4. [#7](https://github.com/parasraju/locus/issues/7) Templates (slice 1): insert a note from the Templates folder. #43 and #44 start after #7. #45 starts after #7 and #32.
+5. [#46](https://github.com/parasraju/locus/issues/46) Tags (slice 1): parse #tag and frontmatter tags correctly. #53 starts after this parser.
 
-## Next
+## Settings
 
-Build these milestones after the list above, in the heading order. Settings is first because Paras asked for visible settings work. Search comes next, then daily notes and templates, tags, export, import, and other desktop builds.
+Build Settings in this order.
 
-### Settings
+1. [#32](https://github.com/parasraju/locus/issues/32) Settings screen (slice 1): open Settings with theme and editor font size. Needs a Designer spec.
+2. [#40](https://github.com/parasraju/locus/issues/40) Help text and descriptions on the Settings screen. Starts after #32. Locus Support owns this copy.
+3. [#62](https://github.com/parasraju/locus/issues/62) Show the open vault path and change the folder. Starts after #32. Clearer errors for a failed open stay #41.
+4. [#66](https://github.com/parasraju/locus/issues/66) Add line width under font size. Starts after #32.
+5. [#65](https://github.com/parasraju/locus/issues/65) Reset one setting to its default. Starts after #32. #65 treats 16 px as the font-size default. #32 sets that default to 14 px.
+6. [#63](https://github.com/parasraju/locus/issues/63) Filter settings by label and description. Starts after #32 and #40.
 
-`Explorer` has a Settings menu that calls `toggleTheme` in `app/src/App.tsx`. There is no Settings screen. `toggleTheme` writes `theme` through `api().settings`. The UI also writes `favorites` through `api().settings`. `vault:open` in `app/electron/main.cjs` writes `recentVaults`. These slices start after #32.
+## Search
 
-Build the rest of Settings in this order.
+Build search in this order.
 
-1. Choose and change the vault location from Settings.
-2. List keyboard shortcuts in Settings. Reuse the table from #34.
-3. Add editor font family and line width.
-4. Add a default template for new notes. That is the "Fill a new note from one default template" idea in `docs/research/2026-11-30-most-requested-features-in-competitors.md`.
+1. [#4](https://github.com/parasraju/locus/issues/4) Vault search pane (slice 1): search all notes from a sidebar pane. [Pull request #37](https://github.com/parasraju/locus/pull/37), Vault search pane (slice 1), is open.
+2. [#42](https://github.com/parasraju/locus/issues/42) Full-text index (slice 1): build and update an FTS5 index. Starts after #4.
+3. [#50](https://github.com/parasraju/locus/issues/50) Full-text index (slice 2): searchNotes reads the FTS5 index. Starts after #42.
+4. [#51](https://github.com/parasraju/locus/issues/51) Full-text index (slice 3): answer Ctrl+O from a filename index. Starts after #42. Full-text query changes stay in #50.
+5. [#59](https://github.com/parasraju/locus/issues/59) Preview a vault-wide replace before writing.
 
-### Faster search index
+Boolean queries and saved searches have no open issue.
 
-`searchNotes` in `app/electron/main.cjs` walks `cachedEntries` and reads the Markdown files. It tests the query as a regular expression. The loop stops after 5000 Markdown files (`MAX_SEARCH_FILES`) or 200 results (`MAX_SEARCH_RESULTS`). The Links tab in `RightPanel.tsx` calls `api().search.notes` on the open note. Issue #4 covers the search pane on that same call. ADR-005 in `PRD.md` chooses SQLite FTS5 in app user-data. It also chooses a separate filename index for the quick switcher. Boolean queries and saved searches in FR-08 come after these three slices.
+## Templates and daily notes
 
-Build the index in this order.
+Build templates and daily notes in this order.
 
-1. Build the full-text index when a vault opens. Update that index from `startWatcher` when one file changes. A full re-index of 100k notes takes at most 8 seconds (PF-08 in section 7.1). That row is for one full run. An update of one file takes at most 500 ms (PF-08). FR-08.
-2. Make `searchNotes` read that index. A full-text query over 100k notes takes at most 150 ms (PF-06 in section 7.1). FR-08.
-3. Answer Ctrl+O filename queries in `CommandPalette` from the filename index. A match takes at most 50 ms (PF-07 in section 7.1). FR-08.1.
+1. [#7](https://github.com/parasraju/locus/issues/7) Templates (slice 1): insert a note from the Templates folder.
+2. [#43](https://github.com/parasraju/locus/issues/43) Templates (slice 2): create a new note from a Templates file. Starts after #7.
+3. [#44](https://github.com/parasraju/locus/issues/44) Templates (slice 3): resolve time, relative dates, folder, and note tokens. Starts after #7. Use the same renderer for #43 and #45 once those commands exist.
+4. [#45](https://github.com/parasraju/locus/issues/45) Daily notes (slice 2): create today's note from a daily-note template. Starts after #7 and #32. Needs a Designer spec.
+5. [#52](https://github.com/parasraju/locus/issues/52) Daily notes (slice 3): previous-day and next-day commands. Starts after #45.
 
-### Daily note templates
+A default template for every new note has no open issue.
 
-`openDaily` in `App.tsx` opens `YYYY-MM-DD.md` in the vault root and creates that file when it is missing. The new file is a heading with that date. Issue #7 inserts a file from `Templates/` at the cursor and replaces `{{date}}` and `{{title}}`. These slices start after that issue. Rendering a template and inserting it takes at most 100 ms (PF-20 in section 7.1) on each slice below.
-
-Build the daily note and the rest of templates in this order.
-
-1. Add a command that creates a new note from a file in `Templates/`. FR-10.1.
-2. When today's note is missing, create it from a daily-note template. Store the folder and the date pattern in settings. Opening that note again on the same day leaves the file unchanged. FR-09.2 and FR-09.3.
-3. Resolve `{{time}}`, formatted dates, relative dates such as `{{date:+1d}}`, `{{folder}}`, and `{{note}}` at insert time. FR-10.2, FR-10.3, and FR-10.4.
-4. Add previous-day and next-day commands. Each command opens that day's note. It creates the note from the same template when the file is missing. FR-09.4.
-
-### Tags
-
-`extractTags` in `RightPanel.tsx` collects `#` words from the open note and shows them on the Properties tab. The scan covers the whole note string. A `#` word inside a code fence is included. A frontmatter list such as `tags: [a]` never reaches `extractTags`. The sidebar has no tag tree.
+## Tags
 
 Build tags in this order.
 
-1. Parse `#tag` and `#parent/child` in note text. Skip code spans, code fences, URLs, and heading markers. FR-07.1.
-2. Merge frontmatter `tags` with the inline tags and show both on the note. FR-07.2.
-3. Add a nested tag list in the sidebar, with a count on each tag. Choosing a tag shows the notes that contain it. FR-07.3.
-4. Filter by tag from the sidebar, from the command palette, and with a `tag:` query on the search index above. FR-07.4.
-5. Autocomplete `#` in the editor to an existing tag path. FR-07.5.
+1. [#46](https://github.com/parasraju/locus/issues/46) Tags (slice 1): parse #tag and frontmatter tags correctly.
+2. [#53](https://github.com/parasraju/locus/issues/53) Tags (slice 2): nested tag list in the sidebar. Starts after #46. Needs a Designer spec.
 
-Vault-wide tag rename is FR-07.6. Schedule it after these slices.
+A `tag:` query, a command-palette tag filter, `#` autocomplete, and a vault-wide tag rename have no open issue.
 
-### Export to HTML and PDF
+## Export and import
 
-The command list in `App.tsx` has no export command.
+Build export and import in this order.
 
-Build export in this order.
+1. [#47](https://github.com/parasraju/locus/issues/47) Export (slice 1): export the active note to HTML.
+2. [#54](https://github.com/parasraju/locus/issues/54) Export (slice 2): export the active note to PDF. Starts after #47.
+3. [#48](https://github.com/parasraju/locus/issues/48) Import (slice 1): copy a Markdown folder into the open vault. Needs a Designer spec.
 
-1. Export the active note to one HTML file with the CSS inlined. HTML export of one note takes at most 1 second (FR-28). FR-28.1 and FR-28.3.
-2. Export the active note to PDF. Export of one note takes at most 3 seconds (PF-19 in section 7.1). FR-28.1 and FR-28.2.
+Obsidian import, Notion import, and Evernote import have no open issue.
 
-### Import
+## Notes
 
-`api().vault.open` uses the chosen folder as the vault. The slices below copy files into that vault. Section 7.1 has no import row.
+Build these note changes in this order.
 
-Build import in this order.
+1. [#31](https://github.com/parasraju/locus/issues/31) Show each note's title in the file tree and on tabs. The change is the label text. Ask Designer before any other visual change.
+2. [#6](https://github.com/parasraju/locus/issues/6) Trash view and restore (slice 1): list and restore trashed notes. The same-day trash collision fix already shipped in [#11](https://github.com/parasraju/locus/pull/11), fix(trash): keep same-named notes trashed on the same day.
+3. [#14](https://github.com/parasraju/locus/issues/14) Broken wikilinks do not offer to create the missing note. Needs a Designer spec. The resolve logic in `openByTitle` can land before that spec.
+4. [#61](https://github.com/parasraju/locus/issues/61) Open a folder from a wikilink. Creating a missing note stays #14.
+5. [#67](https://github.com/parasraju/locus/issues/67) Update heading links when the heading text changes.
+6. [#64](https://github.com/parasraju/locus/issues/64) Toggle a task checkbox inside a table cell.
 
-1. Copy a Markdown folder into the open vault and leave the source files unchanged. Show the file count before the copy starts. A cancel during that preview leaves the vault unchanged. FR-29.2 and FR-29.6.
-2. Import an Obsidian vault and convert its wikilinks. List each dropped construct in the report. FR-29.3.
+## Help and onboarding
 
-Notion import (FR-29.4) and Evernote import (FR-29.5) come after these two slices.
+Build these in this order.
 
-### macOS and Linux builds
+1. [#38](https://github.com/parasraju/locus/issues/38) Tooltips and accessible names for toolbar and sidebar buttons. Locus Support owns this. Show Cmd on macOS and Ctrl on Windows and Linux, as #34 does.
+2. [#41](https://github.com/parasraju/locus/issues/41) Clearer errors when a vault cannot be opened.
+3. [#39](https://github.com/parasraju/locus/issues/39) Friendly empty states for an empty vault, empty folder, and no search results. Locus Support owns this. The empty-vault and empty-folder text can start now. The search no-results state starts after #4.
+4. [#34](https://github.com/parasraju/locus/issues/34) Keyboard shortcuts panel. Needs a Designer spec. Locus Support owns this panel.
+5. [#33](https://github.com/parasraju/locus/issues/33) First-run welcome screen with a sample notes folder. Needs a Designer spec. Locus Growth owns this screen.
 
-The `dist` script in `app/package.json` runs `electron-builder --win`. The Windows targets in that file are `nsis` and `portable`. Section 7.1 has no packaging row.
+## Packaging
 
-Build the other desktops in this order.
+Build packaging in this order.
 
-1. Add a macOS DMG target to `dist`. CP-03 in section 7.7 names that DMG. Signing that DMG is part of release automation in Later.
-2. Add Linux AppImage, deb, and snap targets to `dist`. CP-03 in section 7.7 names those installers.
+1. [#49](https://github.com/parasraju/locus/issues/49) Packaging (slice 1): add a macOS DMG target to dist. Signing stays off. Leave `.github/workflows/release.yml` as the Windows job.
 
-## Later
+`app/package.json` version is 0.2.0. `npm run dist` runs `electron-builder --win` for the NSIS and portable exes. `.github/workflows/release.yml` runs on `windows-latest`. It starts when `app/package.json` changes on `main`, or when someone starts it with `workflow_dispatch`. The job skips packaging and the GitHub release when tag `v` plus the version already exists. Signing is off. `CSC_IDENTITY_AUTO_DISCOVERY` is false in the workflow, and `win.signAndEditExecutable` is false in `app/package.json`. Draft release notes are #60.
 
-These docs and infra items come after the milestones above.
+Linux AppImage, deb, and snap targets have no open issue. A root `LICENSE` file has no open issue. `app/package.json` names the MIT license. `CONTRIBUTING.md` and the FAQ are in [pull request #69](https://github.com/parasraju/locus/pull/69), docs: add CONTRIBUTING, FAQ and PR template; fix troubleshooting.
 
-- Add a root `LICENSE` file that matches the MIT license named in `app/package.json`.
-- Add `CONTRIBUTING.md` and the FAQ. Another bot owns both. This list only records them.
-- `.github/workflows/release.yml` publishes the Windows installers. A push to `main` that changes `app/package.json`, or a `workflow_dispatch`, starts the `release` job on `windows-latest`. The job reads the version from `app/package.json`. If tag `v` plus that version already exists, it does not package or publish. Otherwise it runs `npm ci`, `npm test`, and `npm run dist` in `app/`, writes that version's `CHANGELOG.md` section as the release body, and uploads `app/release/Locus Setup *.exe` and `app/release/Locus *.exe`. macOS and Linux publishing are still missing. Signing is off: the job sets `CSC_IDENTITY_AUTO_DISCOVERY` to false, and `win.signAndEditExecutable` in `app/package.json` is false.
+## Growth
+
+[#57](https://github.com/parasraju/locus/issues/57), [#58](https://github.com/parasraju/locus/issues/58), and [#60](https://github.com/parasraju/locus/issues/60) were proposed in [#56](https://github.com/parasraju/locus/pull/56), chore(growth): clean up README, CHANGELOG and growth docs. That pull request is merged. It only edits `README.md` and `CHANGELOG.md`.
+
+Build these in this order.
+
+1. [#57](https://github.com/parasraju/locus/issues/57) Growth: in-app What's new panel after an update. The panel reads the local changelog and makes no network request. Follow the Designer rules.
+2. [#58](https://github.com/parasraju/locus/issues/58) Growth: landing page with screenshots of the real UI. Keep this page out of `app/index.html`.
+3. [#60](https://github.com/parasraju/locus/issues/60) Growth: release-drafter to group merged PRs into draft release notes. The drafter updates one draft release. Tags and executables stay with `release.yml`. That workflow remains the publisher.
+
+## Performance
+
+The open performance issue is the startup benchmark. The full-text index issues #42, #50, and #51 are under Search.
+
+1. [#23](https://github.com/parasraju/locus/issues/23) Add a startup benchmark script for the 10,000-file corpus. The script reads the startup log lines from [#22](https://github.com/parasraju/locus/issues/22), Log a startup timing breakdown when a vault opens. That issue shipped in [#26](https://github.com/parasraju/locus/pull/26), feat(vault): log a startup timing breakdown.
+
+## Open pull requests
+
+These pull requests are open.
+
+1. [#37](https://github.com/parasraju/locus/pull/37) Vault search pane (slice 1). It closes #4 when it merges.
+2. [#55](https://github.com/parasraju/locus/pull/55) chore(app): drop unused theme dependency and private types.
+3. [#69](https://github.com/parasraju/locus/pull/69) docs: add CONTRIBUTING, FAQ and PR template; fix troubleshooting.
 
 ## Shipped
 
@@ -117,6 +134,7 @@ These parts run in the app today.
 - Backlinks. The Links tab renders `BacklinkList`, which calls `api().search.notes`.
 - Explorer. `Explorer` shows the folder tree, a Favorites list, and a Recent list.
 - Editor. `cycleMode` switches the active tab between source and reading. In reading mode, `MarkdownView` renders wikilinks, callouts, KaTeX, Mermaid, and task checkboxes. In source mode, `EditorPane` installs the CodeMirror `searchKeymap`.
+- Large-note preview. Reading mode reuses a markdown block when its source did not change. [#30](https://github.com/parasraju/locus/pull/30), fix(preview): reuse unchanged markdown blocks, closed [#13](https://github.com/parasraju/locus/issues/13), Large-note preview re-parses the whole note on every edit.
 - Counts. `StatusBar` and the Properties tab use `wordCount` and `readingTimeMinutes`. The Properties tab also lists inline `#` tags from `extractTags`.
 - Save. `scheduleSave` writes the note 800 ms after a change. Ctrl+S and the command `Save note` call `requestSave`.
 - Vault. `VaultGate` opens a folder or creates one. `api().vault.open` uses that folder as the vault.
@@ -132,6 +150,11 @@ These parts run in the app today.
 - Startup timing. The `vault:open` handler in `app/electron/main.cjs` logs `formatVaultOpenTiming` from `app/electron/startupTiming.js` when a vault finishes opening. The line names `window`, `settings`, `walkVault`, `watcher`, `vaultOpen`, and `files`. `App.tsx` logs `formatFirstNoteTiming` after `openVault` sets the first note's content. [#26](https://github.com/parasraju/locus/pull/26).
 - Sidebar filter. `Explorer` calls `visibleRelPaths` in `app/src/lib/explorerFilter.ts` with the sidebar filter text. `visibleRelPaths` keeps a file when its name contains that text. The match ignores case. A folder stays when its name matches, or when a file inside it matches. `Explorer` hides every other row. Favorites use `matchesFilename` on the same text. [#27](https://github.com/parasraju/locus/pull/27).
 
-## How this file is kept
+These documentation pull requests merged from 2026-12-01 through 2026-12-03. The app notes above cover #27 and #30.
 
-The Planner bot updates this file each morning. It files new work as a `locus-bot` issue with acceptance criteria, files likely touched, and a test plan. The labels `priority:high` and `priority:medium` set the pick-up order.
+- [#28](https://github.com/parasraju/locus/pull/28) docs: refresh README for v0.2.0 and add Unreleased changelog.
+- [#29](https://github.com/parasraju/locus/pull/29) docs: add troubleshooting guide for v0.2.0.
+- [#35](https://github.com/parasraju/locus/pull/35) docs(roadmap): lead with visible UI, features, and settings work. This file replaces that roadmap text.
+- [#36](https://github.com/parasraju/locus/pull/36) docs(research): settings screen design across note apps.
+- [#56](https://github.com/parasraju/locus/pull/56) chore(growth): clean up README, CHANGELOG and growth docs.
+- [#68](https://github.com/parasraju/locus/pull/68) docs(research): index reports and tidy links.
