@@ -9,10 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A research note compares settings screens in other note apps ([docs/research/2026-12-03-settings-screen-design.md](docs/research/2026-12-03-settings-screen-design.md), [#36](https://github.com/parasraju/locus/pull/36)).
+- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) covers the unsigned Windows build, startup timing, the sidebar filter, skipped folders, CRLF notes, and one-note saves ([#29](https://github.com/parasraju/locus/pull/29)).
+- A research note ranks feature requests from competing plain-Markdown apps ([docs/research/2026-11-30-most-requested-features-in-competitors.md](docs/research/2026-11-30-most-requested-features-in-competitors.md), [#25](https://github.com/parasraju/locus/pull/25)).
 - Opening a vault logs one console line. The fields are the time from app ready until the window is created, the time to read settings, and the time to walk the vault. The line also records the time until the watcher call returns, the open handler total, and the file count. The renderer logs the time from the open call returning until the first note is committed ([#26](https://github.com/parasraju/locus/pull/26)).
+
+### Changed
+
+- The roadmap leads with visible UI, features, and settings ([docs/ROADMAP.md](docs/ROADMAP.md), [#35](https://github.com/parasraju/locus/pull/35)).
+- The README describes the 0.2.0 theme and records changes after that release ([#28](https://github.com/parasraju/locus/pull/28)).
+- The roadmap lists work shipped through 2026-11-28 ([docs/ROADMAP.md](docs/ROADMAP.md), [#24](https://github.com/parasraju/locus/pull/24)).
 
 ### Fixed
 
+- The preview keeps a rendered Markdown block when its source is unchanged, and re-parses only the edited region ([#30](https://github.com/parasraju/locus/pull/30)).
 - The sidebar filter hides files that do not match the query. The match is a case-insensitive substring of the filename. A folder stays visible when its own name matches. It also stays visible when a file inside it matches. Favorites use the same match. When nothing matches, the sidebar shows "No files match" and a Clear filter button ([#27](https://github.com/parasraju/locus/pull/27)).
 
 ## [0.2.0] - 2026-11-28
