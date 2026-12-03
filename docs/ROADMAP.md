@@ -7,16 +7,30 @@ This file is the ordered list of Locus work, including work that already ships. 
 Pick up these open `locus-bot` issues in this order.
 
 1. [Vault search pane (slice 1): search all notes from a sidebar pane](https://github.com/parasraju/locus/issues/4). Feature.
-2. [Large-note preview re-parses the whole note on every edit](https://github.com/parasraju/locus/issues/13). Performance.
-3. [Log a startup timing breakdown when a vault opens](https://github.com/parasraju/locus/issues/22). Performance.
-4. [Trash view and restore (slice 1): list and restore trashed notes](https://github.com/parasraju/locus/issues/6). Feature.
-5. [Templates (slice 1): insert a note from the Templates folder](https://github.com/parasraju/locus/issues/7). Feature.
-6. [Broken wikilinks do not offer to create the missing note](https://github.com/parasraju/locus/issues/14). Bug. The UI for creating the note needs Locus Designer's input.
-7. [Add a startup benchmark script for the 10,000-file corpus](https://github.com/parasraju/locus/issues/23). Performance. This issue depends on #22.
+2. [Show each note's title in the file tree and on tabs](https://github.com/parasraju/locus/issues/31). Feature.
+3. [Settings screen (slice 1): open Settings with theme and editor font size](https://github.com/parasraju/locus/issues/32). Feature. Needs Locus Designer's spec for the layout.
+4. [First-run welcome screen with a sample notes folder](https://github.com/parasraju/locus/issues/33). Feature. Locus Growth owns it.
+5. [Keyboard shortcuts panel](https://github.com/parasraju/locus/issues/34). Feature. Locus Support owns it.
+6. [Trash view and restore (slice 1): list and restore trashed notes](https://github.com/parasraju/locus/issues/6). Feature.
+7. [Templates (slice 1): insert a note from the Templates folder](https://github.com/parasraju/locus/issues/7). Feature.
+8. [Large-note preview re-parses the whole note on every edit](https://github.com/parasraju/locus/issues/13). Performance. PR #30 is open for it.
+9. [Broken wikilinks do not offer to create the missing note](https://github.com/parasraju/locus/issues/14). Bug. The create UI needs Locus Designer's input.
+10. [Add a startup benchmark script for the 10,000-file corpus](https://github.com/parasraju/locus/issues/23). Performance.
 
 ## Next
 
-Build these milestones after the list above, in the heading order. The order is user value. Search is first because opening a note makes the Links tab call `searchNotes`. Daily notes and tags come next, then export, import, and the macOS and Linux installers.
+Build these milestones after the list above, in the heading order. Settings is first because Paras asked for visible settings work. Search comes next, then daily notes and templates, tags, export, import, and other desktop builds.
+
+### Settings
+
+`Explorer` has a Settings menu that calls `toggleTheme` in `app/src/App.tsx`. There is no Settings screen. `toggleTheme` writes `theme` through `api().settings`. The UI also writes `favorites` through `api().settings`. `vault:open` in `app/electron/main.cjs` writes `recentVaults`. These slices start after #32.
+
+Build the rest of Settings in this order.
+
+1. Choose and change the vault location from Settings.
+2. List keyboard shortcuts in Settings. Reuse the table from #34.
+3. Add editor font family and line width.
+4. Add a default template for new notes. That is the "Fill a new note from one default template" idea in `docs/research/2026-11-30-most-requested-features-in-competitors.md`.
 
 ### Faster search index
 
@@ -115,6 +129,8 @@ These parts run in the app today.
 - Visual polish. `app/src/styles.css` keeps one token scale for both themes. Dark is the `@theme` default. `[data-theme="light"]` overrides those names. [#18](https://github.com/parasraju/locus/pull/18).
 - CI. The `check` job in `.github/workflows/ci.yml` runs on `pull_request` and on push to `main`. On `ubuntu-latest` with Node 22, in `app/`, it runs `npm ci`, `npm run typecheck`, a Chrome version check, `npm test`, and `npm run build`. [#15](https://github.com/parasraju/locus/pull/15).
 - Windows release. `app/package.json` version is `0.2.0`. The `release` job in `.github/workflows/release.yml` runs `npm run dist` (`npm run build && electron-builder --win --publish never`) and uploads the NSIS and portable exes. [#21](https://github.com/parasraju/locus/pull/21).
+- Startup timing. The `vault:open` handler in `app/electron/main.cjs` logs `formatVaultOpenTiming` from `app/electron/startupTiming.js` when a vault finishes opening. The line names `window`, `settings`, `walkVault`, `watcher`, `vaultOpen`, and `files`. `App.tsx` logs `formatFirstNoteTiming` after `openVault` sets the first note's content. [#26](https://github.com/parasraju/locus/pull/26).
+- Sidebar filter. `Explorer` calls `visibleRelPaths` in `app/src/lib/explorerFilter.ts` with the sidebar filter text. `visibleRelPaths` keeps a file when its name contains that text. The match ignores case. A folder stays when its name matches, or when a file inside it matches. `Explorer` hides every other row. Favorites use `matchesFilename` on the same text. [#27](https://github.com/parasraju/locus/pull/27).
 
 ## How this file is kept
 
