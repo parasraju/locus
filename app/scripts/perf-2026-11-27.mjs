@@ -64,7 +64,7 @@ await fsp.writeFile(
 const child = spawn(
   "xvfb-run",
   ["-a", electron, ".", `--user-data-dir=${userData}`, "--remote-debugging-port=9223", "--no-sandbox"],
-  { cwd: appRoot, stdio: "ignore", env: { ...process.env } },
+  { cwd: appRoot, stdio: "ignore", env: { ...process.env }, detached: true },
 );
 
 const report = { opens: [], previews: [], keystrokes: [], heap: null, nodeModulesListed: null };
@@ -148,6 +148,15 @@ try {
     report.keystrokes.push(Date.now() - start);
   }
 
+  report.headingCount = await page.getByRole("heading", { name: "Section 4960" }).count();
+  report.katexCount = await page.locator(".locus-prose .katex").count();
+  try {
+    await page.locator(".locus-mermaid svg").first().waitFor({ timeout: 30000 });
+    report.mermaidCount = await page.locator(".locus-mermaid svg").count();
+  } catch {
+    report.mermaidCount = 0;
+  }
+
   await client.send("HeapProfiler.enable");
   const before = await client.send("Runtime.evaluate", {
     expression: "window.gc && window.gc(); performance.memory && performance.memory.usedJSHeapSize",
@@ -178,6 +187,8 @@ try {
     "",
     `Split-mode keystrokes until the typed marker is visible in the preview. 5 runs: ${report.keystrokes.join(", ")} ms. Median ${median(report.keystrokes)} ms, range ${Math.min(...report.keystrokes)}–${Math.max(...report.keystrokes)} ms. This includes the editor's 250 ms publish delay.`,
     "",
+    `After the keystrokes, headings named Section 4960: ${report.headingCount}. KaTeX spans in the preview: ${report.katexCount}. Mermaid SVGs: ${report.mermaidCount}.`,
+    "",
     `JS heap usedJSHeapSize before and after 50 Welcome/Big switches: ${JSON.stringify(report.heap)}. GC was not exposed in this Electron build, so the after number is not a post-GC snapshot.`,
     "",
   ];
@@ -186,9 +197,9 @@ try {
   console.log(lines.join("\n"));
 } finally {
   try {
-    child.kill("SIGKILL");
+    process.kill(-child.pid, "SIGKILL");
   } catch {
-    /* already exited */
+    child.kill("SIGKILL");
   }
   await Promise.race([
     Promise.all([

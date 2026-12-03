@@ -31,7 +31,6 @@ import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
 import type { FlatEntry, EditorMode } from "../types";
 import { MarkdownView } from "../lib/markdown";
 import { runFormat, type ToolbarFormat } from "../lib/formatActions";
-import { findNote } from "../lib/resolveNote";
 import { wikilinkCompletion } from "../lib/wikilinkComplete";
 
 const locusHighlight = HighlightStyle.define([
@@ -266,8 +265,9 @@ export function EditorPane(props: EditorPaneProps) {
             <MarkdownView
               content={props.content}
               reading={props.mode === "reading"}
+              files={props.files}
+              dark={props.dark}
               onOpenNote={props.onOpenNote}
-              noteExists={(target) => findNote(props.files, target) !== null}
               onTaskToggle={props.onTaskToggle}
             />
           </div>

@@ -5,9 +5,10 @@ interface HastNode {
   children?: HastNode[];
 }
 
-export function rehypeTaskIndex() {
+export function rehypeTaskIndex(options?: { start?: number }) {
+  const start = typeof options?.start === "number" ? options.start : 0;
   return (tree: HastNode) => {
-    let index = 0;
+    let index = start;
     const visit = (node: HastNode) => {
       if (node.type === "element" && node.tagName === "input" && node.properties?.type === "checkbox") {
         node.properties.dataTaskIndex = index;
