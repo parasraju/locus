@@ -7,6 +7,7 @@ import { findNote } from "./lib/resolveNote";
 import type { ToolbarFormat } from "./lib/formatActions";
 import { VaultGate } from "./components/VaultGate";
 import { Explorer } from "./components/Explorer";
+import { SearchPane } from "./components/SearchPane";
 import { EditorPane, type EditorPaneHandle } from "./components/EditorPane";
 import { CommandPalette } from "./components/CommandPalette";
 import { StatusBar } from "./components/StatusBar";
@@ -43,6 +44,8 @@ export default function App() {
   const [showRight, setShowRight] = useState(true);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteMode, setPaletteMode] = useState<"commands" | "files">("commands");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchFocus, setSearchFocus] = useState(0);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [prompt, setPrompt] = useState<PromptRequest | null>(null);
@@ -130,6 +133,7 @@ export default function App() {
     vaultOpenRef.current = false;
     setFiles([]);
     setTabs([]);
+    setSearchOpen(false);
     setActiveRel(null);
     setContent("");
     contentRef.current = "";
@@ -451,9 +455,24 @@ export default function App() {
     editorRef.current?.format(kind);
   }
 
+  function openVaultSearch() {
+    if (!vaultOpenRef.current) return;
+    setPaletteOpen(false);
+    setShowSidebar(true);
+    setSearchOpen(true);
+    setSearchFocus((n) => n + 1);
+  }
+
   const commands: Command[] = useMemo(
     () => [
       { id: "open-note", title: "Open note…", category: "File", run: () => setPaletteMode("files") },
+      {
+        id: "search-vault",
+        title: "Search in vault",
+        category: "Search",
+        hint: "Ctrl+Shift+F",
+        run: () => openVaultSearch(),
+      },
       { id: "new-note", title: "New note", category: "File", hint: "Ctrl+N", run: () => newNote() },
       { id: "daily", title: "Open daily note", category: "File", hint: "Ctrl+J", run: () => openDaily() },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
@@ -467,8 +486,8 @@ export default function App() {
     [vault, tabs, activeRel],
   );
 
-  const actionsRef = useRef({ cycleMode, toggleTheme, newNote, openDaily, closeTab });
-  actionsRef.current = { cycleMode, toggleTheme, newNote, openDaily, closeTab };
+  const actionsRef = useRef({ cycleMode, toggleTheme, newNote, openDaily, closeTab, openVaultSearch });
+  actionsRef.current = { cycleMode, toggleTheme, newNote, openDaily, closeTab, openVaultSearch };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the
   // first render would keep the first editor mode and theme forever.
@@ -495,6 +514,9 @@ export default function App() {
       } else if (e.shiftKey && k === "l") {
         e.preventDefault();
         actions.toggleTheme();
+      } else if (e.shiftKey && k === "f") {
+        e.preventDefault();
+        actions.openVaultSearch();
       } else if (k === "e") {
         e.preventDefault();
         actions.cycleMode();
@@ -548,22 +570,30 @@ export default function App() {
           <div className="relative flex min-h-0 flex-1">
             {showSidebar && (
               <aside className="w-locus-pane shrink-0 border-r border-locus-border">
-                <Explorer
-                  files={files}
-                  activeRelPath={activeRel}
-                  favorites={favorites}
-                  vaultName={vaultName}
-                  dark={dark}
-                  onOpen={openNote}
-                  onNewNote={newNote}
-                  onNewFolder={newFolder}
-                  onRename={renameFile}
-                  onDelete={deleteFile}
-                  onToggleFavorite={toggleFavorite}
-                  onReveal={reveal}
-                  onToggleTheme={toggleTheme}
-                  onCloseVault={closeVault}
-                />
+                {searchOpen ? (
+                  <SearchPane
+                    focusNonce={searchFocus}
+                    onOpenNote={openNote}
+                    onClose={() => setSearchOpen(false)}
+                  />
+                ) : (
+                  <Explorer
+                    files={files}
+                    activeRelPath={activeRel}
+                    favorites={favorites}
+                    vaultName={vaultName}
+                    dark={dark}
+                    onOpen={openNote}
+                    onNewNote={newNote}
+                    onNewFolder={newFolder}
+                    onRename={renameFile}
+                    onDelete={deleteFile}
+                    onToggleFavorite={toggleFavorite}
+                    onReveal={reveal}
+                    onToggleTheme={toggleTheme}
+                    onCloseVault={closeVault}
+                  />
+                )}
               </aside>
             )}
 

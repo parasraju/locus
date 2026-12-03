@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Vault search opens from the sidebar with Ctrl+Shift+F or the command palette command "Search in vault". Results show each note's title, path, and snippet, and they update as you type. Case and regex toggles are in the pane. An invalid regex shows the error inline, and an empty query stays on the empty state. Choosing a result opens that note ([#4](https://github.com/parasraju/locus/issues/4)).
 - Opening a vault logs one console line. The fields are the time from app ready until the window is created, the time to read settings, and the time to walk the vault. The line also records the time until the watcher call returns, the open handler total, and the file count. The renderer logs the time from the open call returning until the first note is committed ([#26](https://github.com/parasraju/locus/pull/26)).
 
 ### Fixed
