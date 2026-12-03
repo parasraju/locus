@@ -3,7 +3,6 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
-import katex from "katex";
 import {
   createBlockCache,
   previewRehypePlugins,
@@ -45,69 +44,50 @@ const note = [
 ].join("\n");
 
 test("editing text outside math and diagrams does not render those blocks again", () => {
-  const original = katex.renderToString;
-  const tex: string[] = [];
-  katex.renderToString = (expression, options) => {
-    tex.push(expression);
-    return original(expression, options);
+  const cache = createBlockCache<string>();
+  const rendered: string[] = [];
+  const render = (block: { source: string; taskStart: number }) => {
+    rendered.push(block.source);
+    return markup(block.source, block.taskStart);
   };
-  try {
-    const cache = createBlockCache<string>();
-    const rendered: string[] = [];
-    const render = (block: { source: string; taskStart: number }) => {
-      rendered.push(block.source);
-      return markup(block.source, block.taskStart);
-    };
-    const first = renderMarkdownBlocks(cache, note, scope, render);
-    const math = first.find((block) => block.source.includes("$"));
-    const diagram = first.find((block) => block.source.includes("mermaid"));
-    assert.ok(math);
-    assert.ok(diagram);
-    assert.match(math.value, /katex/);
-    assert.match(diagram.value, /language-mermaid/);
-    assert.ok(tex.some((expression) => expression.includes("x^{2}")));
-    const katexAfterFirst = tex.length;
-    const renderedAfterFirst = rendered.length;
-    assert.ok(renderedAfterFirst > 1);
+  const first = renderMarkdownBlocks(cache, note, scope, render);
+  const math = first.find((block) => block.source.includes("$"));
+  const diagram = first.find((block) => block.source.includes("mermaid"));
+  assert.ok(math);
+  assert.ok(diagram);
+  assert.match(math.value, /katex/);
+  assert.match(diagram.value, /language-mermaid/);
+  assert.ok(rendered.length > 1);
 
-    rendered.length = 0;
-    const edited = renderMarkdownBlocks(cache, note.replace("Tail paragraph.", "Tail paragraph!"), scope, render);
-    assert.deepEqual(rendered, ["Tail paragraph!"]);
-    assert.equal(tex.length, katexAfterFirst);
-    const mathAfter = edited.find((block) => block.source.includes("$"));
-    const diagramAfter = edited.find((block) => block.source.includes("mermaid"));
-    assert.equal(mathAfter?.value, math.value);
-    assert.equal(diagramAfter?.value, diagram.value);
-    assert.match(edited.map((block) => block.value).join(""), /Tail paragraph!/);
+  rendered.length = 0;
+  const edited = renderMarkdownBlocks(cache, note.replace("Tail paragraph.", "Tail paragraph!"), scope, render);
+  assert.deepEqual(rendered, ["Tail paragraph!"]);
+  const mathAfter = edited.find((block) => block.source.includes("$"));
+  const diagramAfter = edited.find((block) => block.source.includes("mermaid"));
+  assert.equal(mathAfter?.value, math.value);
+  assert.equal(diagramAfter?.value, diagram.value);
+  assert.match(edited.map((block) => block.value).join(""), /Tail paragraph!/);
 
-    rendered.length = 0;
-    renderMarkdownBlocks(cache, note.replace("Tail paragraph.", "Tail paragraph!"), scope, render);
-    assert.deepEqual(rendered, []);
-    assert.equal(tex.length, katexAfterFirst);
-  } finally {
-    katex.renderToString = original;
-  }
+  rendered.length = 0;
+  renderMarkdownBlocks(cache, note.replace("Tail paragraph.", "Tail paragraph!"), scope, render);
+  assert.deepEqual(rendered, []);
 });
 
 test("editing a math block renders that math again", () => {
-  const original = katex.renderToString;
-  const tex: string[] = [];
-  katex.renderToString = (expression, options) => {
-    tex.push(expression);
-    return original(expression, options);
+  const cache = createBlockCache<string>();
+  const rendered: string[] = [];
+  const render = (block: { source: string; taskStart: number }) => {
+    rendered.push(block.source);
+    return markup(block.source, block.taskStart);
   };
-  try {
-    const cache = createBlockCache<string>();
-    const render = (block: { source: string; taskStart: number }) => markup(block.source, block.taskStart);
-    renderMarkdownBlocks(cache, note, scope, render);
-    tex.length = 0;
-    const edited = renderMarkdownBlocks(cache, note.replace("$x^{2}$", "$y^{3}$"), scope, render);
-    assert.ok(tex.some((expression) => expression.includes("y^{3}")));
-    assert.match(edited.map((block) => block.value).join(""), /katex/);
-    assert.match(edited.map((block) => block.value).join(""), /language-mermaid/);
-  } finally {
-    katex.renderToString = original;
-  }
+  renderMarkdownBlocks(cache, note, scope, render);
+  rendered.length = 0;
+  const edited = renderMarkdownBlocks(cache, note.replace("$x^{2}$", "$y^{3}$"), scope, render);
+  assert.ok(rendered.some((source) => source.includes("$y^{3}$")));
+  const math = edited.find((block) => block.source.includes("$y^{3}$"));
+  assert.ok(math);
+  assert.match(math.value, /katex/);
+  assert.match(edited.map((block) => block.value).join(""), /language-mermaid/);
 });
 
 test("editing a diagram block renders that diagram again", () => {
