@@ -28,7 +28,7 @@ export type BlockScope = {
   files: unknown;
 };
 
-export type RenderedBlock<Value> = {
+type RenderedBlock<Value> = {
   id: number;
   source: string;
   taskStart: number;

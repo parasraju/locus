@@ -6,7 +6,7 @@ import { noteUrlTransform } from "./urlTransform";
 import { previewRehypePlugins, previewRemarkPlugins, renderMarkdownBlocks, createBlockCache } from "./markdownBlocks";
 import type { BlockCache } from "./markdownBlocks";
 
-export interface MarkdownViewProps {
+interface MarkdownViewProps {
   content: string;
   reading?: boolean;
   files?: readonly NoteFile[];

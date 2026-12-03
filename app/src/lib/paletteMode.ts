@@ -1,4 +1,4 @@
-export type PaletteMode = "commands" | "files";
+type PaletteMode = "commands" | "files";
 
 export function nextPaletteMode(
   current: PaletteMode,

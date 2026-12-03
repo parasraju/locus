@@ -1,4 +1,4 @@
-export interface WikilinkOption {
+interface WikilinkOption {
   label: string;
   detail: string;
   apply: string;
