@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Vault search opens from the sidebar with Ctrl+Shift+F or the command palette command "Search in vault". Results show each note's title, path, and snippet, and they update as you type. Case and regex toggles are in the pane. An invalid regex shows the error inline, and an empty query stays on the empty state. Choosing a result opens that note ([#4](https://github.com/parasraju/locus/issues/4)).
 - A research note compares settings screens in other note apps ([docs/research/2026-12-03-settings-screen-design.md](docs/research/2026-12-03-settings-screen-design.md), [#36](https://github.com/parasraju/locus/pull/36)).
 - [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) covers the unsigned Windows build, startup timing, the sidebar filter, skipped folders, CRLF notes, and one-note saves ([#29](https://github.com/parasraju/locus/pull/29)).
 - A research note ranks feature requests from competing plain-Markdown apps ([docs/research/2026-11-30-most-requested-features-in-competitors.md](docs/research/2026-11-30-most-requested-features-in-competitors.md), [#25](https://github.com/parasraju/locus/pull/25)).
