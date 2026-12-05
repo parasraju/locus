@@ -22,7 +22,38 @@ export type ToolbarFormat =
   | "task"
   | "table";
 
+function markerAround(view: EditorView, token: string): { from: number; to: number } | null {
+  const { from, to } = view.state.selection.main;
+  const len = token.length;
+  if (from < len || to + len > view.state.doc.length) return null;
+  if (view.state.sliceDoc(from - len, from) !== token) return null;
+  if (view.state.sliceDoc(to, to + len) !== token) return null;
+  // A single * on each side of **hello** is the bold marker, not italic.
+  if (token === "*") {
+    const prev = from - len > 0 ? view.state.sliceDoc(from - len - 1, from - len) : "";
+    const next = to + len < view.state.doc.length ? view.state.sliceDoc(to + len, to + len + 1) : "";
+    if (prev === "*" || next === "*") return null;
+  }
+  return { from: from - len, to: to + len };
+}
+
+function unwrapToken(view: EditorView, token: string): boolean {
+  const around = markerAround(view, token);
+  if (!around) return false;
+  const { from, to } = view.state.selection.main;
+  const len = token.length;
+  view.dispatch({
+    changes: [
+      { from: around.from, to: from, insert: "" },
+      { from: to, to: around.to, insert: "" },
+    ],
+    selection: EditorSelection.range(from - len, to - len),
+  });
+  return true;
+}
+
 function wrapToken(view: EditorView, token: string) {
+  if (unwrapToken(view, token)) return true;
   const { from, to } = view.state.selection.main;
   const inner = view.state.sliceDoc(from, to) || "text";
   const insert = `${token}${inner}${token}`;

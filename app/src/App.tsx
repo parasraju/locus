@@ -60,6 +60,8 @@ export default function App() {
     relPath: string;
   } | null>(null);
   const [firstNoteRenderId, setFirstNoteRenderId] = useState(0);
+  const [headingJump, setHeadingJump] = useState<{ rel: string; heading: string; id: number } | null>(null);
+  const headingSeq = useRef(0);
 
   const dark = theme === "dark" || (theme === "system" && systemPrefersDark());
 
@@ -434,9 +436,19 @@ export default function App() {
   }
 
   function openByTitle(target: string) {
-    const hit = findNote(files, target);
-    if (hit) openNote(hit);
-    else toast(`No note named "${target}"`);
+    const hash = target.indexOf("#");
+    const name = (hash >= 0 ? target.slice(0, hash) : target).trim();
+    const heading = hash >= 0 ? target.slice(hash + 1).trim() : "";
+    const hit = findNote(files, name);
+    if (!hit) {
+      toast(`No note named "${name || target}"`);
+      return;
+    }
+    void openNote(hit).then(() => {
+      if (!heading) return;
+      headingSeq.current += 1;
+      setHeadingJump({ rel: hit, heading, id: headingSeq.current });
+    });
   }
 
   function onTaskToggle(offset: number, checked: boolean) {
@@ -653,10 +665,7 @@ export default function App() {
                   <Toolbar
                     visible={toolbarVisible}
                     onFormat={handleFormat}
-                    onSearch={() => {
-                      setPaletteMode("files");
-                      setPaletteOpen(true);
-                    }}
+                    onSearch={() => openVaultSearch()}
                     onAssistant={() => setAssistantOpen((s) => !s)}
                     onPalette={() => {
                       setPaletteMode("commands");
@@ -679,6 +688,8 @@ export default function App() {
                     onOpenNote={openByTitle}
                     onTaskToggle={onTaskToggle}
                     onRequestSave={requestSave}
+                    heading={headingJump && headingJump.rel === activeRel ? headingJump.heading : null}
+                    headingNonce={headingJump && headingJump.rel === activeRel ? headingJump.id : 0}
                     innerRef={editorRef}
                   />
                 )}

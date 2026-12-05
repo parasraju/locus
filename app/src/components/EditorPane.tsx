@@ -8,12 +8,7 @@ import {
   dropCursor,
 } from "@codemirror/view";
 import { EditorState, Compartment } from "@codemirror/state";
-import {
-  defaultKeymap,
-  history,
-  historyKeymap,
-  indentWithTab,
-} from "@codemirror/commands";
+import { history, indentWithTab } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
 import {
   HighlightStyle,
@@ -21,14 +16,11 @@ import {
   syntaxHighlighting,
 } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
-import {
-  autocompletion,
-  closeBrackets,
-  closeBracketsKeymap,
-  completionKeymap,
-} from "@codemirror/autocomplete";
-import { highlightSelectionMatches, searchKeymap } from "@codemirror/search";
+import { autocompletion, closeBrackets } from "@codemirror/autocomplete";
+import { highlightSelectionMatches } from "@codemirror/search";
 import type { FlatEntry, EditorMode } from "../types";
+import { editorKeymap } from "../lib/editorKeymap";
+import { headingOffset, normalizeHeading } from "../lib/headingAnchor";
 import { MarkdownView } from "../lib/markdown";
 import { runFormat, type ToolbarFormat } from "../lib/formatActions";
 import { wikilinkCompletion } from "../lib/wikilinkComplete";
@@ -85,6 +77,8 @@ interface EditorPaneProps {
   onOpenNote: (target: string) => void;
   onTaskToggle: (offset: number, checked: boolean) => void;
   onRequestSave: () => void;
+  heading?: string | null;
+  headingNonce?: number;
   innerRef?: Ref<EditorPaneHandle>;
 }
 
@@ -101,6 +95,7 @@ function wikilinkCompletions(files: FlatEntry[]) {
 
 export function EditorPane(props: EditorPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSent = useRef(props.content);
@@ -122,13 +117,7 @@ export function EditorPane(props: EditorPaneProps) {
       closeBrackets(),
       highlightSelectionMatches(),
       markdown(),
-      keymap.of([
-        ...closeBracketsKeymap,
-        ...defaultKeymap,
-        ...searchKeymap,
-        ...historyKeymap,
-        ...completionKeymap,
-      ]),
+      keymap.of(editorKeymap()),
       autoComp.current.of(autocompletion({ override: [wikilinkCompletions(props.files)] })),
       themeComp.current.of(theme),
       EditorView.updateListener.of((update) => {
@@ -201,6 +190,54 @@ export function EditorPane(props: EditorPaneProps) {
   }, [props.files]);
 
   useEffect(() => {
+    const heading = props.heading;
+    if (!heading) return;
+    let frames = 0;
+    let raf = 0;
+    const scrollHeadingIntoView = () => {
+      const wanted = normalizeHeading(heading);
+      if (!wanted) return;
+      const mode = propsRef.current.mode;
+      const view = viewRef.current;
+      if (view && (mode === "source" || mode === "split")) {
+        const offset = headingOffset(view.state.doc.toString(), heading);
+        if (offset != null) {
+          const line = view.state.doc.lineAt(Math.min(offset, view.state.doc.length));
+          view.dispatch({
+            effects: EditorView.scrollIntoView(line.from, { y: "center" }),
+          });
+        }
+      }
+      const preview = previewRef.current;
+      if (preview && (mode === "reading" || mode === "split")) {
+        const match = [...preview.querySelectorAll("h1, h2, h3, h4, h5, h6")].find(
+          (el) => normalizeHeading(el.textContent ?? "") === wanted,
+        );
+        if (match instanceof HTMLElement) {
+          const box = preview.getBoundingClientRect();
+          const rect = match.getBoundingClientRect();
+          preview.scrollTop += rect.top - box.top - Math.max(0, (box.height - rect.height) / 2);
+        }
+      }
+    };
+    const tick = () => {
+      frames += 1;
+      const mode = propsRef.current.mode;
+      const showSource = mode === "source" || mode === "split";
+      const showPreview = mode === "reading" || mode === "split";
+      const sourceReady = !showSource || (viewRef.current?.scrollDOM.clientHeight ?? 0) > 0;
+      const previewReady = !showPreview || (previewRef.current?.clientHeight ?? 0) > 0;
+      if ((sourceReady && previewReady) || frames > 30) {
+        scrollHeadingIntoView();
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [props.heading, props.headingNonce, props.mode]);
+
+  useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
     const current = view.state.doc.toString();
@@ -255,6 +292,7 @@ export function EditorPane(props: EditorPaneProps) {
       )}
       {isPreviewShown && (
         <div
+          ref={previewRef}
           className={`h-full overflow-y-auto ${
             props.mode === "split"
               ? "w-1/2 px-6 py-8"
