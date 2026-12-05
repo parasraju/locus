@@ -91,12 +91,13 @@ async function waitFor(label, fn, timeoutMs = 8000) {
   throw new Error(`Timed out waiting for ${label}: ${last}`);
 }
 
-test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { timeout: 180_000 }, async () => {
+test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { timeout: 240_000 }, async () => {
   const root = await fsp.mkdtemp(path.join(os.tmpdir(), "locus-smoke-"));
   const welcome = [
     "# Welcome",
     "",
     "See [[Other]] and [[Missing]].",
+    "See [[Target#Section]].",
     "",
     "> [!note] Custom",
     "> Callout body stays.",
@@ -122,6 +123,10 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
   ].join("\n");
   await writeRel(root, "Welcome.md", welcome);
   await writeRel(root, "Other.md", "# Other\n\nThe other note.\n");
+  const targetLines = ["# Target", ""];
+  for (let i = 0; i < 90; i++) targetLines.push(`Filler line ${i} stays above the heading.`);
+  targetLines.push("", "## Section", "", "The section body is here.", "");
+  await writeRel(root, "Target.md", targetLines.join("\n"));
   await writeRel(root, "a/Ideas.md", "from a\n");
   await writeRel(root, "b/Ideas.md", "from b\n");
 
@@ -310,6 +315,45 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
       return text.includes("ENDMARK") ? text : "";
     });
 
+    async function selectBack(count) {
+      await page.keyboard.down("Shift");
+      for (let i = 0; i < count; i++) await page.keyboard.press("ArrowLeft");
+      await page.keyboard.up("Shift");
+    }
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("hello");
+    await selectBack(5);
+    await page.keyboard.press("Control+KeyB");
+    await waitFor("bold shortcut", async () => {
+      const text = await page.locator(".cm-content").innerText();
+      return text.includes("**hello**") ? text : "";
+    });
+    await page.keyboard.press("Control+KeyB");
+    await waitFor("bold shortcut again", async () => {
+      const text = await page.locator(".cm-content").innerText();
+      return text.includes("hello") && !text.includes("**") ? text : "";
+    });
+    await page.keyboard.type("slant");
+    await selectBack(5);
+    await page.keyboard.press("Control+KeyI");
+    await waitFor("italic shortcut", async () => {
+      const text = await page.locator(".cm-content").innerText();
+      return text.includes("*slant*") && !text.includes("**") ? text : "";
+    });
+    await page.keyboard.press("Control+KeyI");
+    await waitFor("italic shortcut again", async () => {
+      const text = await page.locator(".cm-content").innerText();
+      return text.includes("slant") && !text.includes("*slant*") ? text : "";
+    });
+
+    await page.locator("main").hover();
+    await page.getByRole("button", { name: "Search (Ctrl+Shift+F)" }).click();
+    await page.getByPlaceholder("Search notes…").waitFor();
+    assert.equal(await page.getByPlaceholder("Open a note…").count(), 0);
+    await page.getByRole("button", { name: "Close search" }).click();
+    await page.getByPlaceholder("Filter files…").waitFor();
+
     async function modeText() {
       return (await page.locator("span.w-12").innerText()).trim();
     }
@@ -329,6 +373,20 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
     assert.match(await page.locator(".locus-callout-title").innerText(), /Custom/);
     assert.equal((await page.locator(".locus-callout-title").innerText()).includes("Callout body"), false);
     assert.match(await page.locator(".locus-prose").innerText(), /Callout body stays/);
+
+    const splitMarker = "SPLITMARK75";
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type(splitMarker);
+    await waitFor("split marker once", async () => {
+      const text = await page.locator(".locus-prose").innerText();
+      const count = text.split(splitMarker).length - 1;
+      if (count > 1) throw new Error(`marker appeared ${count} times`);
+      return count === 1 ? text : "";
+    });
+    await page.waitForTimeout(400);
+    const splitText = await page.locator(".locus-prose").innerText();
+    assert.equal(splitText.split(splitMarker).length - 1, 1);
 
     await page.keyboard.press("Control+KeyE");
     await waitFor("reading mode", async () => (await modeText()) === "Reading");
@@ -372,6 +430,40 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
       throw new Error(text.split("\n").slice(0, 16).join(" | "));
     });
 
+    async function sourceHeadingVisible() {
+      return page.locator(".cm-scroller").evaluate((scroller) => {
+        const line = [...scroller.querySelectorAll(".cm-line")].find((el) => (el.textContent ?? "").trim() === "## Section");
+        if (!line) return false;
+        const rect = line.getBoundingClientRect();
+        const box = scroller.getBoundingClientRect();
+        return rect.height > 0 && rect.top >= box.top - 4 && rect.bottom <= box.bottom + 4 && scroller.scrollTop > 40;
+      });
+    }
+    async function readingHeadingVisible() {
+      return page.locator(".locus-prose").evaluate((prose) => {
+        const heading = [...prose.querySelectorAll("h1, h2, h3, h4, h5, h6")].find(
+          (el) => (el.textContent ?? "").trim() === "Section",
+        );
+        if (!heading) return false;
+        let node = heading.parentElement;
+        while (node) {
+          const style = getComputedStyle(node);
+          if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 2) {
+            const rect = heading.getBoundingClientRect();
+            const box = node.getBoundingClientRect();
+            return rect.height > 0 && rect.top >= box.top - 4 && rect.bottom <= box.bottom + 4 && node.scrollTop > 40;
+          }
+          node = node.parentElement;
+        }
+        return false;
+      });
+    }
+    await page.locator("a.locus-wikilink", { hasText: "Target#Section" }).click();
+    await waitFor("heading in source", sourceHeadingVisible, 15000);
+    assert.equal(await modeText(), "Source");
+    await cycleTo("Reading");
+    await waitFor("heading in reading", readingHeadingVisible, 15000);
+
     await page.keyboard.press("Control+Shift+KeyL");
     await page.keyboard.press("Control+Shift+KeyL");
     assert.deepEqual(themeSets.slice(0, 2), ["light", "system"]);
@@ -390,6 +482,37 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await waitFor("created note", async () => existsSync(path.join(root, "Created.md")));
     assert.match(await fsp.readFile(path.join(root, "Created.md"), "utf8"), /# Created/);
+    await waitFor("created tab", async () => (await page.locator("div.group.h-9", { hasText: "Created.md" }).count()) === 1);
+
+    const today = await page.evaluate(() => {
+      const date = new Date();
+      const pad = (value) => String(value).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    });
+    const tab = (name) => page.locator("div.group.h-9", { hasText: name });
+    const tabsBefore = await page.locator("div.group.h-9").count();
+    await page.keyboard.press("Control+KeyJ");
+    await waitFor("daily note", async () => existsSync(path.join(root, `${today}.md`)));
+    assert.match(await fsp.readFile(path.join(root, `${today}.md`), "utf8"), new RegExp(`# ${today}`));
+    await waitFor("daily tab", async () => (await tab(`${today}.md`).count()) === 1);
+    assert.equal(await page.locator("div.group.h-9").count(), tabsBefore + 1);
+    await page.keyboard.press("Control+KeyW");
+    await waitFor("daily tab closed", async () => (await tab(`${today}.md`).count()) === 0);
+    assert.equal(await page.locator("div.group.h-9").count(), tabsBefore);
+    assert.equal(existsSync(path.join(root, `${today}.md`)), true);
+    assert.equal(await tab("Created.md").count(), 1);
+
+    assert.equal(await page.locator("aside").count(), 1);
+    await page.keyboard.press("Control+Shift+KeyS");
+    await waitFor("sidebar hidden", async () => (await page.locator("aside").count()) === 0);
+    await page.keyboard.press("Control+Shift+KeyS");
+    await waitFor("sidebar shown", async () => (await page.locator("aside").count()) === 1);
+
+    assert.equal(await page.getByRole("button", { name: "Outline", exact: true }).count(), 1);
+    await page.keyboard.press("Control+Shift+KeyE");
+    await waitFor("panel hidden", async () => (await page.getByRole("button", { name: "Outline", exact: true }).count()) === 0);
+    await page.keyboard.press("Control+Shift+KeyE");
+    await waitFor("panel shown", async () => (await page.getByRole("button", { name: "Outline", exact: true }).count()) === 1);
 
     await page.getByRole("button", { name: "a", exact: true }).click();
     const ideaA = page.locator("button.flex-1[title='a/Ideas.md']");
@@ -444,6 +567,16 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
       `no focus ring after Tab: ${JSON.stringify(seen)}`,
     );
     await page.screenshot({ path: path.join(artifacts, "focus-ring.png") });
+
+    const themesBefore = themeSets.length;
+    const themeWas = themeSets[themeSets.length - 1];
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: /theme$/ }).click();
+    assert.equal(themeSets.length, themesBefore + 1);
+    assert.notEqual(themeSets[themeSets.length - 1], themeWas);
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: "Close vault", exact: true }).click();
+    await page.getByRole("button", { name: "Open folder as vault" }).waitFor();
 
     assert.deepEqual(pageErrors, []);
   } finally {

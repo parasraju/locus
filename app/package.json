@@ -14,6 +14,7 @@
     "start": "electron .",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
+    "test:electron": "LOCUS_ELECTRON_TEST=1 node --test test/electronApp.test.mjs",
     "perf": "node scripts/perf.mjs",
     "dist": "npm run build && electron-builder --win --publish never"
   },
@@ -49,6 +50,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8",
+    "jsdom": "^31.0.1",
     "playwright-core": "^1.65.1",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.2",

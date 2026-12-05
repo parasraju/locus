@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Ctrl+B wraps the selection in `**` and Ctrl+I wraps it in `*`. The same shortcut again removes that marker ([#71](https://github.com/parasraju/locus/issues/71)).
+- The toolbar search button opens vault search. Its name is Search (Ctrl+Shift+F) ([#72](https://github.com/parasraju/locus/issues/72)).
+- A wikilink with a heading, such as `[[Target#Section]]`, opens that heading in view in the editor and in the preview ([#73](https://github.com/parasraju/locus/issues/73)).
+- On macOS, Ctrl+E, Ctrl+N, Ctrl+O, and Ctrl+P run the Locus command. The emacs motion on that chord does not run as well ([#74](https://github.com/parasraju/locus/issues/74)).
 - The preview keeps a rendered Markdown block when its source is unchanged, and re-parses only the edited region ([#30](https://github.com/parasraju/locus/pull/30)).
 - The sidebar filter hides files that do not match the query. The match is a case-insensitive substring of the filename. A folder stays visible when its own name matches. It also stays visible when a file inside it matches. Favorites use the same match. When nothing matches, the sidebar shows "No files match" and a Clear filter button ([#27](https://github.com/parasraju/locus/pull/27)).
 

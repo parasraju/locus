@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type { ReactElement, ReactNode } from "react";
 import { findNote, type NoteFile } from "./resolveNote";
+import { wikilinkHrefTarget } from "./wikilinkTarget";
 import { noteUrlTransform } from "./urlTransform";
 import { previewRehypePlugins, previewRemarkPlugins, renderMarkdownBlocks, createBlockCache } from "./markdownBlocks";
 import type { BlockCache } from "./markdownBlocks";
@@ -92,9 +93,9 @@ const PreviewBlock = memo(function PreviewBlock({
       components={{
         a: ({ href, children }) => {
           if (typeof href === "string" && href.startsWith("locus://")) {
-            const rest = href.slice("locus://".length);
-            const target = decodeURIComponent(rest.split("#")[0]);
-            const missing = files ? findNote(files, target) === null : false;
+            const target = wikilinkHrefTarget(href);
+            const note = target.split("#")[0] ?? target;
+            const missing = files ? findNote(files, note) === null : false;
             return (
               <a
                 href="#"

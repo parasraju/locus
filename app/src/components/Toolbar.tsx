@@ -75,7 +75,7 @@ export function Toolbar({
       }`}
     >
       <div className="my-2 flex items-center gap-1 rounded-locus-lg border border-locus-border bg-locus-surface px-1 py-1">
-        <ToolButton label="Search (Ctrl+P)" onClick={onSearch}>
+        <ToolButton label="Search (Ctrl+Shift+F)" onClick={onSearch}>
           <Search size={15} />
         </ToolButton>
         <ToolButton label="Undo (Ctrl+Z)" onClick={() => onFormat("undo")}>

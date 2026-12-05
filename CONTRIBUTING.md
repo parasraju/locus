@@ -21,6 +21,7 @@ Run these commands in `app/`. The `check` job includes these commands.
 1. `npm run typecheck`
 2. `npm test`
 3. `npm run build`
+4. `npm run test:electron`
 
 ## Docs and templates
 
