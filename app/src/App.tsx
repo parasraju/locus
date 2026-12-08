@@ -1228,6 +1228,11 @@ export default function App() {
         onClose={() => setPaletteOpen(false)}
         onOpenFile={openNote}
         onSwitchMode={setPaletteMode}
+        onSearchFiles={
+          "files" in api().search
+            ? (query) => api().search.files(query)
+            : undefined
+        }
       />
 
       <PromptModal request={prompt} onClose={() => setPrompt(null)} />

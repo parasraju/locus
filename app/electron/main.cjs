@@ -642,6 +642,21 @@ function registerIpc() {
   });
 
   ipcMain.handle("search:notes", async (_e, query, opts) => searchNotes(query, opts));
+  ipcMain.handle("search:files", async (_e, query) => {
+    const q = String(query ?? "");
+    if (searchIndex && searchIndex.isReady()) return searchIndex.matchFiles(q);
+    const needle = q.trim().toLowerCase();
+    return cachedEntries
+      .filter((entry) => !entry.isDir && entry.name.endsWith(".md"))
+      .filter(
+        (entry) =>
+          !needle ||
+          entry.name.toLowerCase().includes(needle) ||
+          entry.relPath.toLowerCase().includes(needle),
+      )
+      .slice(0, 50)
+      .map((entry) => ({ relPath: entry.relPath, name: entry.name }));
+  });
 
   ipcMain.handle("export:html", async (_e, payload) => {
     const body = payload && typeof payload === "object" ? payload : {};

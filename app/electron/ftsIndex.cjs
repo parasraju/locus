@@ -5,7 +5,7 @@ const path = require("node:path");
 const { titleOf } = require("./noteTitle.cjs");
 
 const INDEX_FILE_NAME = "locus-fts.sqlite";
-const SCHEMA = "1";
+const SCHEMA = "2";
 const MAX_RESULTS = 200;
 const TRIGRAM_MIN = 3;
 
@@ -151,6 +151,20 @@ function openSearchIndex(dbPath) {
     ).run(key, value);
   }
 
+  const insertFile = () =>
+    db.prepare(
+      `INSERT INTO filenames(path, name, name_fold, path_fold)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(path) DO UPDATE SET
+         name = excluded.name,
+         name_fold = excluded.name_fold,
+         path_fold = excluded.path_fold`,
+    );
+
+  function writeFilename(row) {
+    insertFile().run(row.path, row.name, row.nameFold, fold(row.path));
+  }
+
   function writeNote(note) {
     const row = noteRow(note);
     db.prepare("DELETE FROM notes WHERE path = ?").run(row.path);
@@ -165,6 +179,7 @@ function openSearchIndex(dbPath) {
       row.mtime,
       row.size,
     );
+    writeFilename(row);
   }
 
   function markdownEntries(entries) {
@@ -175,7 +190,9 @@ function openSearchIndex(dbPath) {
     transaction(() => {
       dropTriggers(db);
       db.exec("DELETE FROM notes");
+      db.exec("DELETE FROM filenames");
       const insert = insertNote();
+      const insertName = insertFile();
       for (const note of notes) {
         const row = noteRow(note);
         insert.run(
@@ -189,6 +206,7 @@ function openSearchIndex(dbPath) {
           row.mtime,
           row.size,
         );
+        insertName.run(row.path, row.name, row.nameFold, fold(row.path));
       }
       db.exec("INSERT INTO notes_fts(notes_fts) VALUES('rebuild')");
       putMeta("vault", vaultPath);
@@ -235,14 +253,17 @@ function openSearchIndex(dbPath) {
     let updated = 0;
     transaction(() => {
       const removeOne = db.prepare("DELETE FROM notes WHERE path = ?");
+      const removeName = db.prepare("DELETE FROM filenames WHERE path = ?");
       for (const relPath of removed) {
         removeOne.run(relPath);
+        removeName.run(relPath);
         updated += 1;
       }
       for (const entry of changed) {
         const body = readBody(entry.relPath);
         if (typeof body !== "string") {
           removeOne.run(entry.relPath);
+          removeName.run(entry.relPath);
         } else {
           writeNote({ ...entry, body });
         }
@@ -259,14 +280,38 @@ function openSearchIndex(dbPath) {
   function remove(relPath, asDir) {
     transaction(() => {
       if (asDir) {
-        db.prepare("DELETE FROM notes WHERE path = ? OR path LIKE ? ESCAPE '\\'").run(
-          relPath,
-          likePrefix(relPath),
-        );
+        const prefix = likePrefix(relPath);
+        db.prepare("DELETE FROM notes WHERE path = ? OR path LIKE ? ESCAPE '\\'").run(relPath, prefix);
+        db.prepare("DELETE FROM filenames WHERE path = ? OR path LIKE ? ESCAPE '\\'").run(relPath, prefix);
         return;
       }
       db.prepare("DELETE FROM notes WHERE path = ?").run(relPath);
+      db.prepare("DELETE FROM filenames WHERE path = ?").run(relPath);
     });
+  }
+
+  function matchFiles(query) {
+    const needle = fold(String(query ?? "").trim());
+    if (!needle) {
+      return db
+        .prepare("SELECT path, name FROM filenames ORDER BY name COLLATE NOCASE LIMIT 50")
+        .all()
+        .map((row) => ({ relPath: row.path, name: row.name }));
+    }
+    return db
+      .prepare(
+        `SELECT path, name,
+           CASE
+             WHEN instr(name_fold, ?) > 0 THEN instr(name_fold, ?)
+             ELSE 1000 + instr(path_fold, ?)
+           END AS rank
+         FROM filenames
+         WHERE instr(name_fold, ?) > 0 OR instr(path_fold, ?) > 0
+         ORDER BY rank ASC, name COLLATE NOCASE
+         LIMIT 50`,
+      )
+      .all(needle, needle, needle, needle, needle)
+      .map((row) => ({ relPath: row.path, name: row.name }));
   }
 
   function hitFrom(row, needle) {
@@ -351,7 +396,7 @@ function openSearchIndex(dbPath) {
     db.close();
   }
 
-  return { sync, upsert, remove, listNotes, search, isReady, close, dbPath };
+  return { sync, upsert, remove, listNotes, search, matchFiles, isReady, close, dbPath };
 }
 
 function ensureSchema(db) {
@@ -371,6 +416,12 @@ function ensureSchema(db) {
       title_fold TEXT NOT NULL,
       mtime REAL NOT NULL,
       size INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS filenames (
+      path TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      name_fold TEXT NOT NULL,
+      path_fold TEXT NOT NULL
     );
     CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
       name_fold,

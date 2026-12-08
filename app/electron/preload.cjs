@@ -33,6 +33,7 @@ const locus = {
   },
   search: {
     notes: (query, opts) => ipcRenderer.invoke("search:notes", query, opts),
+    files: (query) => ipcRenderer.invoke("search:files", query),
   },
   export: {
     html: (payload) => ipcRenderer.invoke("export:html", payload),

@@ -3,6 +3,11 @@ import type { Command, FlatEntry } from "../types";
 import { nextPaletteMode } from "../lib/paletteMode";
 import { FileText, Command as CommandIcon, CornerDownLeft, Search } from "lucide-react";
 
+interface FileHit {
+  relPath: string;
+  name: string;
+}
+
 interface CommandPaletteProps {
   open: boolean;
   commands: Command[];
@@ -11,6 +16,7 @@ interface CommandPaletteProps {
   onClose: () => void;
   onOpenFile: (relPath: string) => void;
   onSwitchMode: (mode: "commands" | "files") => void;
+  onSearchFiles?: (query: string) => Promise<FileHit[]>;
 }
 
 function fuzzyScore(query: string, text: string): number {
@@ -37,9 +43,11 @@ export function CommandPalette({
   onClose,
   onOpenFile,
   onSwitchMode,
+  onSearchFiles,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
+  const [fileHits, setFileHits] = useState<FileHit[] | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -50,9 +58,42 @@ export function CommandPalette({
     }
   }, [open]);
 
+  const fileMode = mode === "files" || !query.trim() || query.trim().startsWith("/");
+  const searchFilesRef = useRef(onSearchFiles);
+  searchFilesRef.current = onSearchFiles;
+
+  useEffect(() => {
+    const searchFiles = searchFilesRef.current;
+    if (!open || !fileMode || !searchFiles) {
+      setFileHits(null);
+      return;
+    }
+    let cancelled = false;
+    const needle = query.trim().replace(/^\//, "");
+    searchFiles(needle)
+      .then((hits) => {
+        if (!cancelled) setFileHits(hits);
+      })
+      .catch(() => {
+        if (!cancelled) setFileHits(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, fileMode, query]);
+
   const results = useMemo(() => {
     const q = query.trim();
-    if (mode === "files" || !q || q.startsWith("/")) {
+    if (fileMode && fileHits) {
+      return fileHits.slice(0, 50).map((file) => ({
+        kind: "file" as const,
+        id: `file:${file.relPath}`,
+        title: file.name.replace(/\.md$/i, ""),
+        detail: file.relPath,
+        relPath: file.relPath,
+      }));
+    }
+    if (fileMode) {
       const needFile = mode === "files" || q.startsWith("/");
       const needle = (needFile ? q.replace(/^\//, "") : q).toLowerCase();
       return files
@@ -84,7 +125,7 @@ export function CommandPalette({
       .filter((r) => fuzzyScore(q, r.title) >= 0 || fuzzyScore(q, r.detail) >= 0)
       .sort((a, b) => fuzzyScore(q, b.title) - fuzzyScore(q, a.title))
       .slice(0, 30);
-  }, [query, mode, commands, files]);
+  }, [query, mode, commands, files, fileMode, fileHits]);
 
   useEffect(() => setSelected(0), [query, mode]);
 

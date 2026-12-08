@@ -29,6 +29,7 @@ interface LocusApi {
   };
   search: {
     notes: (query: string, opts?: { caseSensitive?: boolean; regex?: boolean; folder?: string }) => Promise<SearchResult[]>;
+    files: (query: string) => Promise<Array<{ relPath: string; name: string }>>;
   };
   export: {
     html: (payload: { html: string; defaultName: string }) => Promise<{ written: boolean; filePath?: string }>;
