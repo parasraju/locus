@@ -30,10 +30,12 @@ import { exportStyles, noteExportDocument, renderMermaidSvg } from "./lib/export
 const noteExportCss = exportStyles(katexCss);
 import type { ToolbarFormat } from "./lib/formatActions";
 import { currentModPlatform, shortcutLabel } from "./lib/modKey";
+import { matchAppShortcut, type AppShortcutId } from "./lib/shortcuts";
 import { vaultErrorMessage, vaultFailureKind, type VaultFailureKind } from "./lib/vaultError";
 import { applyEditorTypography, chooseVaultFolder, clampEditorFontSize, FONT_SIZE_DEFAULT, LINE_WIDTH_DEFAULT, lineWidthValue, themeValue } from "./lib/settings";
 import { VaultGate } from "./components/VaultGate";
 import { SettingsView } from "./components/SettingsView";
+import { ShortcutsPanel } from "./components/ShortcutsPanel";
 import { Explorer } from "./components/Explorer";
 import { SearchPane } from "./components/SearchPane";
 import { EditorPane, type EditorPaneHandle } from "./components/EditorPane";
@@ -72,6 +74,7 @@ export default function App() {
   const [lineWidth, setLineWidth] = useState<LineWidth>(LINE_WIDTH_DEFAULT);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFocusTick, setSettingsFocusTick] = useState(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [vault, setVault] = useState<string | null>(null);
   const [files, setFiles] = useState<FlatEntry[]>([]);
   const [tabs, setTabs] = useState<Tab[]>([]);
@@ -261,6 +264,7 @@ export default function App() {
     setSearchOpen(false);
     setReplaceOpen(false);
     setSettingsOpen(false);
+    setShortcutsOpen(false);
     setActiveRel(null);
     setContent("");
     contentRef.current = "";
@@ -486,6 +490,7 @@ export default function App() {
 
   function openSettings() {
     if (!vaultOpenRef.current) return;
+    setShortcutsOpen(false);
     setPaletteOpen(false);
     settingsOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSettingsOpen(true);
@@ -509,8 +514,40 @@ export default function App() {
 
   function openCommandPalette(mode: "commands" | "files") {
     setSettingsOpen(false);
+    setShortcutsOpen(false);
     setPaletteMode(mode);
     setPaletteOpen(true);
+  }
+
+  function openShortcuts() {
+    if (!vaultOpenRef.current) return;
+    setPaletteOpen(false);
+    setSettingsOpen(false);
+    setShortcutsOpen((open) => !open);
+  }
+
+  function runShortcut(id: AppShortcutId) {
+    if (id === "palette") openCommandPalette("commands");
+    else if (id === "open-note") openCommandPalette("files");
+    else if (id === "toggle-sidebar") setShowSidebar((open) => !open);
+    else if (id === "toggle-panel") setShowRight((open) => !open);
+    else if (id === "toggle-theme") toggleTheme();
+    else if (id === "search-vault") openVaultSearch();
+    else if (id === "cycle-mode") cycleMode();
+    else if (id === "save") editorRef.current?.saveNow();
+    else if (id === "new-note") newNote();
+    else if (id === "daily") openDaily();
+    else if (id === "close-tab") {
+      const rel = activeRelRef.current;
+      if (rel) closeTab(rel);
+    } else if (id === "open-settings") {
+      if (settingsOpenRef.current) setSettingsFocusTick((n) => n + 1);
+      else openSettings();
+    } else if (id === "show-shortcuts") openShortcuts();
+    else {
+      const exhaustive: never = id;
+      return exhaustive;
+    }
   }
 
   async function newNote(folder = "") {
@@ -1032,6 +1069,7 @@ export default function App() {
       { id: "toggle-panel", title: "Toggle panel", category: "View", hint: "Ctrl+Shift+E", run: () => setShowRight((s) => !s) },
       { id: "toggle-theme", title: "Toggle theme", category: "Appearance", hint: "Ctrl+Shift+L", run: () => toggleTheme() },
       { id: "open-settings", title: "Open settings", category: "View", hint: "Ctrl+,", run: () => openSettings() },
+      { id: "show-shortcuts", title: "Show keyboard shortcuts", category: "View", hint: "Ctrl+/", run: () => openShortcuts() },
       { id: "close-vault", title: "Close vault", category: "Vault", run: () => closeVault() },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1056,6 +1094,7 @@ export default function App() {
     },
     showTrash,
     openSettings,
+    runShortcut,
   });
   actionsRef.current = {
     cycleMode,
@@ -1075,6 +1114,7 @@ export default function App() {
     },
     showTrash,
     openSettings,
+    runShortcut,
   };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the
@@ -1083,50 +1123,16 @@ export default function App() {
     function onKey(e: KeyboardEvent) {
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
-      const k = e.key.toLowerCase();
       const actions = actionsRef.current;
-      if (k === ",") {
-        e.preventDefault();
-        if (settingsOpenRef.current) setSettingsFocusTick((n) => n + 1);
-        else actions.openSettings();
-      } else if (k === "p") {
-        e.preventDefault();
-        openCommandPalette("commands");
-      } else if (k === "o") {
-        e.preventDefault();
-        openCommandPalette("files");
-      } else if (e.shiftKey && k === "s") {
-        e.preventDefault();
-        setShowSidebar((s) => !s);
-      } else if (e.shiftKey && k === "e") {
-        e.preventDefault();
-        setShowRight((s) => !s);
-      } else if (e.shiftKey && k === "l") {
-        e.preventDefault();
-        actions.toggleTheme();
-      } else if (e.shiftKey && k === "f") {
-        e.preventDefault();
-        actions.openVaultSearch();
-      } else if (k === "f" && settingsOpenRef.current) {
+      if (!e.shiftKey && e.key.toLowerCase() === "f" && settingsOpenRef.current) {
         e.preventDefault();
         setSettingsFocusTick((n) => n + 1);
-      } else if (k === "e") {
-        e.preventDefault();
-        actions.cycleMode();
-      } else if (k === "s") {
-        e.preventDefault();
-        editorRef.current?.saveNow();
-      } else if (k === "n") {
-        e.preventDefault();
-        actions.newNote();
-      } else if (k === "j") {
-        e.preventDefault();
-        actions.openDaily();
-      } else if (k === "w") {
-        e.preventDefault();
-        const rel = activeRelRef.current;
-        if (rel) actions.closeTab(rel);
+        return;
       }
+      const match = matchAppShortcut(e.key, e.shiftKey);
+      if (!match || match.scope !== "app") return;
+      e.preventDefault();
+      actions.runShortcut(match.id);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1371,6 +1377,8 @@ export default function App() {
         }}
         onClose={closeSettings}
       />
+
+      <ShortcutsPanel open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       <PromptModal request={prompt} onClose={() => setPrompt(null)} />
       <ChoiceList request={choice} onClose={() => setChoice(null)} />
