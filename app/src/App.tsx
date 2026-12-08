@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { elapsedMs, formatFirstNoteTiming, monotonicNow } from "../electron/startupTiming.js";
 import { api, hasApi } from "./api";
-import type { Command, EditorMode, FlatEntry, Tab, Theme } from "./types";
+import type { Command, EditorMode, FlatEntry, LineWidth, Tab, Theme } from "./types";
 import { applyTaskToggle } from "./lib/format";
 import {
   DEFAULT_DAILY_FOLDER,
@@ -29,7 +29,7 @@ import { exportStyles, noteExportDocument, renderMermaidSvg } from "./lib/export
 
 const noteExportCss = exportStyles(katexCss);
 import type { ToolbarFormat } from "./lib/formatActions";
-import { applyEditorTypography, chooseVaultFolder, clampEditorFontSize, FONT_SIZE_DEFAULT, themeValue } from "./lib/settings";
+import { applyEditorTypography, chooseVaultFolder, clampEditorFontSize, FONT_SIZE_DEFAULT, LINE_WIDTH_DEFAULT, lineWidthValue, themeValue } from "./lib/settings";
 import { VaultGate } from "./components/VaultGate";
 import { SettingsView } from "./components/SettingsView";
 import { Explorer } from "./components/Explorer";
@@ -67,6 +67,7 @@ export default function App() {
   const [noApi, setNoApi] = useState(false);
   const [theme, setTheme] = useState<Theme>("dark");
   const [fontSize, setFontSize] = useState(FONT_SIZE_DEFAULT);
+  const [lineWidth, setLineWidth] = useState<LineWidth>(LINE_WIDTH_DEFAULT);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFocusTick, setSettingsFocusTick] = useState(0);
   const [vault, setVault] = useState<string | null>(null);
@@ -140,8 +141,8 @@ export default function App() {
   }, [ready]);
 
   useEffect(() => {
-    applyEditorTypography(document.documentElement, fontSize);
-  }, [fontSize]);
+    applyEditorTypography(document.documentElement, fontSize, lineWidth);
+  }, [fontSize, lineWidth]);
 
   function dismissWhatsNew() {
     setWhatsNew(null);
@@ -159,6 +160,7 @@ export default function App() {
       setTheme(t);
       const storedFont = await api().settings.get("editorFontSize", FONT_SIZE_DEFAULT);
       setFontSize(clampEditorFontSize(storedFont));
+      setLineWidth(lineWidthValue(await api().settings.get("lineWidth", LINE_WIDTH_DEFAULT)));
       const favs = (await api().settings.get("favorites", [])) as string[];
       setFavorites(favs);
       setReady(true);
@@ -456,6 +458,12 @@ export default function App() {
     const size = clampEditorFontSize(next);
     setFontSize(size);
     if (hasApi) api().settings.set("editorFontSize", size);
+  }
+
+  function changeLineWidth(next: LineWidth) {
+    const width = lineWidthValue(next);
+    setLineWidth(width);
+    if (hasApi) api().settings.set("lineWidth", width);
   }
 
   function toggleTheme() {
@@ -1328,10 +1336,12 @@ export default function App() {
         open={settingsOpen}
         theme={theme}
         fontSize={fontSize}
+        lineWidth={lineWidth}
         vaultPath={vault}
         focusTick={settingsFocusTick}
         onTheme={changeTheme}
         onFontSize={changeFontSize}
+        onLineWidth={changeLineWidth}
         onChangeVault={() => {
           void changeVaultFolder();
         }}

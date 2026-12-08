@@ -1,4 +1,4 @@
-import type { Theme } from "../types";
+import type { LineWidth, Theme } from "../types";
 
 /** Editor body size. 16 matches today's `.cm-editor`, so the first open does not shrink notes. */
 export const FONT_SIZE_MIN = 12;
@@ -7,6 +7,13 @@ export const FONT_SIZE_DEFAULT = 16;
 export const THEME_DEFAULT: Theme = "dark";
 export const SETTINGS_STORAGE_NOTE = "Settings are stored locally on this machine.";
 export const THEME_ORDER = ["dark", "light", "system"] as const satisfies readonly Theme[];
+export const LINE_WIDTH_DEFAULT: LineWidth = "default";
+export const LINE_WIDTH_ORDER = ["narrow", "default", "wide"] as const satisfies readonly LineWidth[];
+export const LINE_WIDTH_MEASURE = {
+  narrow: "32rem",
+  default: "40rem",
+  wide: "48rem",
+} as const satisfies Record<LineWidth, string>;
 
 export type SettingCategoryId = "appearance" | "editor" | "files";
 
@@ -34,6 +41,13 @@ export const SETTING_ROWS = [
     label: "Font size",
     description:
       "12 to 20 px, default 16. The size applies to the editor and the reading view, which stays 2 px larger.",
+  },
+  {
+    id: "line-width",
+    category: "editor",
+    block: "Text",
+    label: "Line width",
+    description: "Narrow, Default, and Wide. The editor column and the reading column share this width.",
   },
   {
     id: "vault-path",
@@ -95,13 +109,30 @@ export async function chooseVaultFolder(input: {
   return "opened";
 }
 
-export function applyEditorTypography(root: HTMLElement, fontSize: number): void {
+export function lineWidthValue(value: unknown): LineWidth {
+  if (value === "narrow" || value === "default" || value === "wide") return value;
+  return LINE_WIDTH_DEFAULT;
+}
+
+export function lineWidthMeasure(value: unknown): string {
+  return LINE_WIDTH_MEASURE[lineWidthValue(value)];
+}
+
+export function stepLineWidth(value: LineWidth, direction: -1 | 1): LineWidth {
+  const index = LINE_WIDTH_ORDER.indexOf(lineWidthValue(value));
+  const next = index + direction;
+  if (next < 0 || next >= LINE_WIDTH_ORDER.length) return LINE_WIDTH_ORDER[index] ?? LINE_WIDTH_DEFAULT;
+  return LINE_WIDTH_ORDER[next];
+}
+
+export function applyEditorTypography(root: HTMLElement, fontSize: number, lineWidth: LineWidth = LINE_WIDTH_DEFAULT): void {
   const size = clampEditorFontSize(fontSize);
   root.style.setProperty("--locus-editor-font-size", `${size}px`);
   root.style.setProperty("--locus-reading-font-size", `${readingFontSize(size)}px`);
+  root.style.setProperty("--measure-locus-read", lineWidthMeasure(lineWidth));
 }
 
-export type SettingsFocus = "category" | "theme" | "font" | "search" | "other";
+export type SettingsFocus = "category" | "theme" | "font" | "width" | "search" | "other";
 
 export type SettingsCommand =
   | { type: "close" }
@@ -109,6 +140,7 @@ export type SettingsCommand =
   | { type: "category"; category: SettingCategoryId }
   | { type: "theme"; theme: Theme }
   | { type: "font-size"; fontSize: number }
+  | { type: "line-width"; lineWidth: LineWidth }
   | { type: "none" };
 
 export function settingsCommand(input: {
@@ -119,6 +151,7 @@ export function settingsCommand(input: {
   categories: readonly SettingCategoryId[];
   theme: Theme;
   fontSize: number;
+  lineWidth?: LineWidth;
 }): SettingsCommand {
   const key = input.key;
   if (key === "Escape") return { type: "close" };
@@ -144,6 +177,11 @@ export function settingsCommand(input: {
       const fontSize = stepFontSize(input.fontSize, direction);
       if (fontSize === input.fontSize) return { type: "none" };
       return { type: "font-size", fontSize };
+    }
+    if (input.focus === "width") {
+      const lineWidth = stepLineWidth(input.lineWidth ?? LINE_WIDTH_DEFAULT, direction);
+      if (lineWidth === (input.lineWidth ?? LINE_WIDTH_DEFAULT)) return { type: "none" };
+      return { type: "line-width", lineWidth };
     }
   }
 

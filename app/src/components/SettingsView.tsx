@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { Theme } from "../types";
+import type { LineWidth, Theme } from "../types";
 import {
+  LINE_WIDTH_ORDER,
   SETTING_ROWS,
   SETTINGS_STORAGE_NOTE,
   categoriesFor,
@@ -16,10 +17,12 @@ interface SettingsViewProps {
   open: boolean;
   theme: Theme;
   fontSize: number;
+  lineWidth: LineWidth;
   vaultPath: string | null;
   focusTick: number;
   onTheme: (theme: Theme) => void;
   onFontSize: (fontSize: number) => void;
+  onLineWidth: (lineWidth: LineWidth) => void;
   onChangeVault: () => void;
   onClose: () => void;
 }
@@ -76,6 +79,7 @@ export function SettingsView(props: SettingsViewProps) {
       categories: categoryIds,
       theme: props.theme,
       fontSize: props.fontSize,
+      lineWidth: props.lineWidth,
     });
     if (command.type === "none") return;
     event.preventDefault();
@@ -92,6 +96,7 @@ export function SettingsView(props: SettingsViewProps) {
       dialogRef.current?.querySelector<HTMLElement>(`[data-category='${command.category}']`)?.focus();
     } else if (command.type === "theme") props.onTheme(command.theme);
     else if (command.type === "font-size") props.onFontSize(command.fontSize);
+    else if (command.type === "line-width") props.onLineWidth(command.lineWidth);
   }
 
   return (
@@ -147,9 +152,11 @@ export function SettingsView(props: SettingsViewProps) {
                         id={row.id}
                         theme={props.theme}
                         fontSize={props.fontSize}
+                        lineWidth={props.lineWidth}
                         vaultPath={props.vaultPath}
                         onTheme={props.onTheme}
                         onFontSize={props.onFontSize}
+                        onLineWidth={props.onLineWidth}
                         onChangeVault={props.onChangeVault}
                         onFocus={setFocus}
                       />
@@ -169,9 +176,11 @@ function SettingControl(props: {
   id: SettingId;
   theme: Theme;
   fontSize: number;
+  lineWidth: LineWidth;
   vaultPath: string | null;
   onTheme: (theme: Theme) => void;
   onFontSize: (fontSize: number) => void;
+  onLineWidth: (lineWidth: LineWidth) => void;
   onChangeVault: () => void;
   onFocus: (focus: SettingsFocus) => void;
 }) {
@@ -229,6 +238,29 @@ function SettingControl(props: {
           >
             Larger
           </button>
+        </div>
+      );
+    case "line-width":
+      return (
+        <div role="radiogroup" aria-label="Line width" className="inline-flex rounded-locus-md border border-locus-border p-0.5">
+          {LINE_WIDTH_ORDER.map((width) => (
+            <button
+              key={width}
+              type="button"
+              role="radio"
+              aria-checked={props.lineWidth === width}
+              data-settings-focus="width"
+              className={`rounded-locus-sm px-3 py-1 text-locus-ui capitalize ${
+                props.lineWidth === width
+                  ? "bg-locus-accent-soft font-medium text-locus-ink"
+                  : "text-locus-ink-secondary hover:bg-locus-surface-hover hover:text-locus-ink"
+              }`}
+              onClick={() => props.onLineWidth(width)}
+              onFocus={() => props.onFocus("width")}
+            >
+              {width}
+            </button>
+          ))}
         </div>
       );
     case "vault-path":

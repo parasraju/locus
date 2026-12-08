@@ -8,6 +8,7 @@ import {
   clampEditorFontSize,
   readingFontSize,
   chooseVaultFolder,
+  lineWidthMeasure,
   settingsCommand,
   stepFontSize,
   stepTheme,
@@ -85,6 +86,31 @@ test("arrow keys change the focused theme or font size, and Escape closes", () =
   );
 });
 
+test("line width default matches today's column, and narrow and wide change it", () => {
+  assert.equal(lineWidthMeasure(undefined), "40rem");
+  assert.equal(lineWidthMeasure("default"), "40rem");
+  assert.equal(lineWidthMeasure("narrow"), "32rem");
+  assert.equal(lineWidthMeasure("wide"), "48rem");
+  const props = new Map<string, string>();
+  const root = {
+    style: {
+      setProperty(name: string, value: string) {
+        props.set(name, value);
+      },
+      getPropertyValue(name: string) {
+        return props.get(name) ?? "";
+      },
+    },
+  } as unknown as HTMLElement;
+  applyEditorTypography(root, 16, "narrow");
+  assert.equal(root.style.getPropertyValue("--measure-locus-read"), "32rem");
+  applyEditorTypography(root, 16, "wide");
+  assert.equal(root.style.getPropertyValue("--measure-locus-read"), "48rem");
+  const labels = SETTING_ROWS.map((row) => row.label);
+  assert.ok(labels.indexOf("Line width") > labels.indexOf("Font size"));
+  assert.equal(labels.some((label) => /font family/i.test(label)), false);
+});
+
 test("cancelling the folder picker leaves the open vault alone", async () => {
   const opened: string[] = [];
   const result = await chooseVaultFolder({
@@ -113,7 +139,7 @@ test("a chosen folder opens and becomes the vault path", async () => {
 test("settings offers theme and font size, with the system theme description", () => {
   assert.deepEqual(
     SETTING_ROWS.map((row) => row.label),
-    ["Theme", "Font size", "Vault folder"],
+    ["Theme", "Font size", "Line width", "Vault folder"],
   );
   const theme = SETTING_ROWS.find((row) => row.id === "theme")?.description ?? "";
   const font = SETTING_ROWS.find((row) => row.id === "font-size")?.description ?? "";
