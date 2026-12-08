@@ -8,8 +8,8 @@ import {
   listTemplates,
   noteAlreadyExists,
   noteRelFromName,
-  noteTitleFromRel,
   renderTemplate,
+  templateContextForNote,
   templatesFolderExists,
 } from "./lib/templates";
 import { findNote } from "./lib/resolveNote";
@@ -502,12 +502,7 @@ export default function App() {
         toast("Could not read that template.", "error");
         return;
       }
-      insertIntoActive(
-        renderTemplate(source, {
-          title: noteTitleFromRel(active),
-          now: new Date(),
-        }),
-      );
+      insertIntoActive(renderTemplate(source, templateContextForNote(active, new Date())));
     } catch (error) {
       toast(String((error as Error).message ?? error), "error");
     }
@@ -531,14 +526,7 @@ export default function App() {
         toast("Could not read that template.", "error");
         return;
       }
-      const title = noteTitleFromRel(rel);
-      await api().fs.createNote(
-        rel,
-        renderTemplate(source, {
-          title,
-          now: new Date(),
-        }),
-      );
+      await api().fs.createNote(rel, renderTemplate(source, templateContextForNote(rel, new Date())));
     } catch (error) {
       toast(String((error as Error).message ?? error), "error");
       return;

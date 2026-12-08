@@ -26,6 +26,38 @@ test("a missing Templates folder is reported with setup guidance", () => {
   assert.match(TEMPLATES_MISSING, /Markdown/);
 });
 
+test("time, formatted dates, relative dates, folder, and note resolve once", () => {
+  const now = new Date(2026, 11, 8, 9, 5, 7);
+  const source = [
+    "{{time}}",
+    "{{date:YYYY-MM-DD}}",
+    "{{date:+1d}}",
+    "{{date:-1d}}",
+    "{{date:-3w}}",
+    "{{folder}}",
+    "{{note}}",
+    "{{unknown}}",
+    "{{title}}",
+  ].join("\r\n");
+  const out = renderTemplate(source, {
+    title: "{{date}}",
+    note: "Standup",
+    folder: "Meetings",
+    now,
+  });
+  assert.equal(
+    out,
+    ["09:05", "2026-12-08", "2026-12-09", "2026-12-07", "2026-11-17", "Meetings", "Standup", "{{unknown}}", "{{date}}"].join(
+      "\r\n",
+    ),
+  );
+});
+
+test("an invalid date format falls back to YYYY-MM-DD", () => {
+  const now = new Date(2026, 11, 8, 9, 5);
+  assert.equal(renderTemplate("{{date:nope}}", { title: "Standup", now }), "2026-12-08");
+});
+
 test("a new note from a template keeps the name and stays inside the vault", () => {
   assert.equal(noteRelFromName("Standup"), "Standup.md");
   assert.equal(noteRelFromName("Meetings/Standup.md"), "Meetings/Standup.md");
