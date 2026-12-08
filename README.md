@@ -61,7 +61,7 @@ npm start
 npm run dist
 ```
 
-`npm run dist` builds the app, then packages the Windows installer with `electron-builder --win --publish never`.
+`npm run dist` builds the app, then packages the Windows installer with `electron-builder --win --publish never`. `npm run dist:mac` packages a macOS DMG named `Locus-<version>.dmg`. Signing stays off. The GitHub release workflow still publishes the Windows build.
 
 ## License
 
