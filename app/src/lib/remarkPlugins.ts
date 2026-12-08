@@ -162,6 +162,38 @@ function splitCallout(blockquote: MdNode): { type: string; title: MdNode[]; body
   return { type: marker[1], title, body };
 }
 
+const CELL_TASK = /^(\s*[-*+]\s+)\[([ xX])\]\s?/;
+
+function transformTableCell(cell: MdNode): void {
+  const children = cell.children ?? [];
+  const first = children[0];
+  if (!first || first.type !== "text" || typeof first.value !== "string") return;
+  const match = CELL_TASK.exec(first.value);
+  if (!match) return;
+  const checked = match[2].toLowerCase() === "x";
+  const state = checked ? " checked" : "";
+  const rest = first.value.slice(match[0].length);
+  const next: MdNode[] = [{ type: "html", value: `<input type="checkbox" disabled${state} />` }];
+  if (rest) next.push({ type: "text", value: rest });
+  next.push(...children.slice(1));
+  cell.children = next;
+}
+
+function walkTableTasks(node: MdNode): void {
+  if (node.type === "tableCell") {
+    transformTableCell(node);
+    return;
+  }
+  if (node.type === "code" || node.type === "inlineCode") return;
+  for (const child of node.children ?? []) walkTableTasks(child);
+}
+
+export function remarkTableTasks() {
+  return (tree: MdNode) => {
+    walkTableTasks(tree);
+  };
+}
+
 export function remarkWikilinks() {
   return (tree: MdNode) => {
     walkChildren(tree);

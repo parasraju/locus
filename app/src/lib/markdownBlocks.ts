@@ -5,12 +5,13 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import { unified, type PluggableList } from "unified";
 import remarkParse from "remark-parse";
-import { remarkCallouts, remarkWikilinks } from "./remarkPlugins.ts";
+import { remarkCallouts, remarkTableTasks, remarkWikilinks } from "./remarkPlugins.ts";
 import { sanitizeSchema } from "./sanitize.ts";
 import { rehypeTaskIndex } from "./taskIndex.ts";
 
 export const previewRemarkPlugins: PluggableList = [
   remarkGfm,
+  remarkTableTasks,
   remarkMath,
   remarkWikilinks,
   remarkCallouts,
@@ -257,10 +258,17 @@ function containsDefinition(node: RawNode): boolean {
 }
 
 function taskCount(node: RawNode): number {
+  if (node.type === "tableCell") return cellHasTask(node) ? 1 : 0;
   const own = node.type === "listItem" && typeof readChecked(node) === "boolean" ? 1 : 0;
   let count = own;
   for (const child of readChildren(node)) count += taskCount(child);
   return count;
+}
+
+function cellHasTask(node: RawNode): boolean {
+  const first = readChildren(node)[0];
+  if (!first || first.type !== "text" || !("value" in first) || typeof first.value !== "string") return false;
+  return /^\s*[-*+]\s+\[[ xX]\]/.test(first.value);
 }
 
 function readPosition(node: object): { start: number; end: number } | null {
