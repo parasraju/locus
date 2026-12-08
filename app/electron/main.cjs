@@ -398,10 +398,10 @@ async function rewriteLinks(oldBase, newBase) {
 }
 
 // ---------------------------------------------------------------------------
-// Search (PRD FR-08) — simple content+filename search over the cached index.
-// Placeholder for the SQLite FTS engine (ADR-005); API-compatible.
+// Search (PRD FR-08). A ready FTS index answers the query. A missing index
+// walks note files so an empty database does not crash.
 // ---------------------------------------------------------------------------
-async function searchNotes(query, opts = {}) {
+async function searchNotesOnDisk(query, opts = {}) {
   const q = String(query || "").trim();
   const caseSensitive = Boolean(opts.caseSensitive);
   const regex = Boolean(opts.regex);
@@ -444,6 +444,26 @@ async function searchNotes(query, opts = {}) {
     if (results.length >= MAX_SEARCH_RESULTS) break;
   }
   return results;
+}
+
+async function searchNotes(query, opts = {}) {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  if (opts.regex) {
+    try {
+      new RegExp(q, opts.caseSensitive ? "" : "i");
+    } catch {
+      return [{ error: "Invalid regular expression" }];
+    }
+  }
+  if (searchIndex && searchIndex.isReady()) {
+    try {
+      return searchIndex.search(q, opts);
+    } catch {
+      return searchNotesOnDisk(query, opts);
+    }
+  }
+  return searchNotesOnDisk(query, opts);
 }
 
 // ---------------------------------------------------------------------------

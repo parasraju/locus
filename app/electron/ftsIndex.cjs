@@ -6,9 +6,26 @@ const { titleOf } = require("./noteTitle.cjs");
 
 const INDEX_FILE_NAME = "locus-fts.sqlite";
 const SCHEMA = "1";
+const MAX_RESULTS = 200;
+const TRIGRAM_MIN = 3;
 
 function fold(value) {
   return String(value ?? "").toLowerCase();
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function inFolder(relPath, folder) {
+  if (!folder) return true;
+  const prefix = String(folder).replace(/^\/+|\/+$/g, "");
+  if (!prefix) return true;
+  return relPath === prefix || relPath.startsWith(`${prefix}/`);
+}
+
+function trigramQuery(raw) {
+  return `"${fold(raw).replace(/"/g, '""')}"`;
 }
 
 function likePrefix(relPath) {
@@ -252,6 +269,74 @@ function openSearchIndex(dbPath) {
     });
   }
 
+  function hitFrom(row, needle) {
+    const nameMatch = needle.test(row.name);
+    let snippet = "";
+    const first = String(row.body).search(needle);
+    if (first >= 0) {
+      snippet = String(row.body).slice(Math.max(0, first - 60), first + 120).replace(/\n+/g, " ");
+    }
+    return {
+      relPath: row.path,
+      title: row.title,
+      snippet,
+      nameMatch,
+      mtime: row.mtime,
+    };
+  }
+
+  function search(query, opts = {}) {
+    const q = String(query ?? "").trim();
+    if (!q) return [];
+    const caseSensitive = Boolean(opts.caseSensitive);
+    const folder = opts.folder ? String(opts.folder) : "";
+    if (opts.regex) {
+      let needle;
+      try {
+        needle = new RegExp(q, caseSensitive ? "" : "i");
+      } catch {
+        return [{ error: "Invalid regular expression" }];
+      }
+      const rows = db.prepare("SELECT path, name, title, body, mtime FROM notes").all();
+      const results = [];
+      for (const row of rows) {
+        if (!inFolder(row.path, folder)) continue;
+        if (!needle.test(row.name) && !needle.test(row.body)) continue;
+        results.push(hitFrom(row, needle));
+        if (results.length >= MAX_RESULTS) break;
+      }
+      return results;
+    }
+
+    const folded = fold(q);
+    const rows = folded.length < TRIGRAM_MIN
+      ? db.prepare(
+          `SELECT path, name, title, body, mtime FROM notes
+           WHERE instr(body_fold, ?) > 0 OR instr(name_fold, ?) > 0 OR instr(title_fold, ?) > 0
+           LIMIT 2000`,
+        ).all(folded, folded, folded)
+      : db.prepare(
+          `SELECT n.path AS path, n.name AS name, n.title AS title, n.body AS body, n.mtime AS mtime
+           FROM notes_fts
+           JOIN notes n ON n.id = notes_fts.rowid
+           WHERE notes_fts MATCH ?
+           LIMIT 2000`,
+        ).all(trigramQuery(q));
+
+    const needle = new RegExp(escapeRegExp(q), caseSensitive ? "" : "i");
+    const results = [];
+    for (const row of rows) {
+      if (!inFolder(row.path, folder)) continue;
+      if (caseSensitive && !row.body.includes(q) && !row.name.includes(q) && !row.title.includes(q)) {
+        continue;
+      }
+      if (!needle.test(row.name) && !needle.test(row.body) && !needle.test(row.title)) continue;
+      results.push(hitFrom(row, needle));
+      if (results.length >= MAX_RESULTS) break;
+    }
+    return results;
+  }
+
   function listNotes() {
     return db
       .prepare("SELECT path, name, title, body, mtime, size FROM notes ORDER BY path")
@@ -266,7 +351,7 @@ function openSearchIndex(dbPath) {
     db.close();
   }
 
-  return { sync, upsert, remove, listNotes, isReady, close, dbPath };
+  return { sync, upsert, remove, listNotes, search, isReady, close, dbPath };
 }
 
 function ensureSchema(db) {

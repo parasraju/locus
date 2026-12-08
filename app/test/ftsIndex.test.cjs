@@ -202,21 +202,24 @@ test("rename and trash drop the old path without rewriting the other note", asyn
   }
 });
 
-test("searchNotes still reads note files from disk", async () => {
+test("searchNotes answers from the index when a note changes on disk", async () => {
   const vault = await fsp.mkdtemp(path.join(os.tmpdir(), "locus-fts-search-"));
   const userData = await freshUserData();
   try {
-    const alpha = await writeRel(vault, "a.md", "indexed-token\n");
+    const alpha = await writeRel(vault, "a.md", "# Alpha\n\nindexed-token sits in the note.\n");
     useVault(vault);
     await refreshIndex();
     syncSearchIndex();
     await fsp.writeFile(alpha, "disk-token\n", "utf8");
 
-    const fromDisk = await searchNotes("disk-token");
     const fromIndex = await searchNotes("indexed-token");
+    const fromDisk = await searchNotes("disk-token");
 
-    assert.equal(fromDisk.some((hit) => hit.relPath === "a.md"), true);
-    assert.equal(fromIndex.length, 0);
+    assert.equal(fromIndex.length, 1);
+    assert.equal(fromIndex[0].relPath, "a.md");
+    assert.equal(fromIndex[0].title, "Alpha");
+    assert.match(fromIndex[0].snippet, /indexed-token/);
+    assert.equal(fromDisk.length, 0);
   } finally {
     await closeVault();
     await fsp.rm(vault, { recursive: true, force: true });
