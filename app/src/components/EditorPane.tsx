@@ -66,6 +66,7 @@ export interface EditorPaneHandle {
   format: (kind: ToolbarFormat) => void;
   focus: () => void;
   insertText: (text: string) => boolean;
+  focusReading: () => void;
 }
 
 interface EditorPaneProps {
@@ -289,6 +290,9 @@ export function EditorPane(props: EditorPaneProps) {
       view.focus();
       return true;
     },
+    focusReading() {
+      previewRef.current?.focus();
+    },
   }));
 
   return (
@@ -306,6 +310,8 @@ export function EditorPane(props: EditorPaneProps) {
       {isPreviewShown && (
         <div
           ref={previewRef}
+          id="locus-reading-column"
+          tabIndex={-1}
           className={`h-full overflow-y-auto ${
             props.mode === "split"
               ? "w-1/2 px-6 py-8"

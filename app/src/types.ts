@@ -38,6 +38,7 @@ export interface Settings {
   dailyNotePattern?: string;
   dailyNoteTemplate?: string;
   seenChangelogVersion?: string;
+  editorFontSize?: number;
 }
 
 export type EditorMode = "source" | "split" | "reading";

@@ -103,6 +103,7 @@ interface ExplorerProps {
   tagNotePaths: string[] | null;
   onSelectTag: (path: string | null) => void;
   expandFolder?: { relPath: string; nonce: number } | null;
+  onOpenSettings: () => void;
 }
 
 export function Explorer(props: ExplorerProps) {
@@ -111,7 +112,7 @@ export function Explorer(props: ExplorerProps) {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [vaultMenuOpen, setVaultMenuOpen] = useState(false);
 
   useEffect(() => {
     const reveal = props.expandFolder;
@@ -305,7 +306,7 @@ export function Explorer(props: ExplorerProps) {
       <div className="px-3 pb-2 pt-3">
         <button
           className="flex w-full items-center gap-2 rounded-locus-md px-2 py-2 transition-colors hover:bg-locus-surface-hover"
-          onClick={() => setSettingsOpen((s) => !s)}
+          onClick={() => setVaultMenuOpen((s) => !s)}
         >
           <img
             src={icon}
@@ -430,7 +431,10 @@ export function Explorer(props: ExplorerProps) {
       <div className="border-t border-locus-border p-2">
         <button
           className="flex w-full items-center gap-2 rounded-locus-md px-2 py-2 text-locus-ui text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
-          onClick={() => setSettingsOpen((s) => !s)}
+          onClick={() => {
+            setVaultMenuOpen(false);
+            props.onOpenSettings();
+          }}
         >
           <Settings size={15} className="text-locus-ink-muted" />
           <span className="flex-1 text-left">Settings</span>
@@ -438,13 +442,13 @@ export function Explorer(props: ExplorerProps) {
         </button>
       </div>
 
-      {settingsOpen && (
+      {vaultMenuOpen && (
         <div
           className="absolute bottom-14 left-2 z-30 w-56 locus-anim-pop rounded-locus-lg border border-locus-border bg-locus-surface p-1 shadow-locus-pop"
           onClick={(e) => e.stopPropagation()}
         >
-          <MenuItem label={props.dark ? "Light theme" : "Dark theme"} icon={<Palette size={13} />} onClick={() => { props.onToggleTheme(); setSettingsOpen(false); }} />
-          <MenuItem label="Close vault" icon={<LogOut size={13} />} onClick={() => { props.onCloseVault(); setSettingsOpen(false); }} />
+          <MenuItem label={props.dark ? "Light theme" : "Dark theme"} icon={<Palette size={13} />} onClick={() => { props.onToggleTheme(); setVaultMenuOpen(false); }} />
+          <MenuItem label="Close vault" icon={<LogOut size={13} />} onClick={() => { props.onCloseVault(); setVaultMenuOpen(false); }} />
         </div>
       )}
     </div>

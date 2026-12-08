@@ -29,7 +29,9 @@ import { exportStyles, noteExportDocument, renderMermaidSvg } from "./lib/export
 
 const noteExportCss = exportStyles(katexCss);
 import type { ToolbarFormat } from "./lib/formatActions";
+import { applyEditorTypography, clampEditorFontSize, FONT_SIZE_DEFAULT, themeValue } from "./lib/settings";
 import { VaultGate } from "./components/VaultGate";
+import { SettingsView } from "./components/SettingsView";
 import { Explorer } from "./components/Explorer";
 import { SearchPane } from "./components/SearchPane";
 import { EditorPane, type EditorPaneHandle } from "./components/EditorPane";
@@ -64,6 +66,9 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [noApi, setNoApi] = useState(false);
   const [theme, setTheme] = useState<Theme>("dark");
+  const [fontSize, setFontSize] = useState(FONT_SIZE_DEFAULT);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsFocusTick, setSettingsFocusTick] = useState(0);
   const [vault, setVault] = useState<string | null>(null);
   const [files, setFiles] = useState<FlatEntry[]>([]);
   const [tabs, setTabs] = useState<Tab[]>([]);
@@ -97,6 +102,9 @@ export default function App() {
   const [toolbarFocusWithin, setToolbarFocusWithin] = useState(false);
   const editorRef = useRef<EditorPaneHandle | null>(null);
   const vaultOpenRef = useRef(false);
+  const settingsOpenRef = useRef(false);
+  const settingsOpener = useRef<HTMLElement | null>(null);
+  settingsOpenRef.current = settingsOpen;
   const firstNoteRender = useRef<{
     started: ReturnType<typeof monotonicNow>;
     relPath: string;
@@ -131,6 +139,10 @@ export default function App() {
     };
   }, [ready]);
 
+  useEffect(() => {
+    applyEditorTypography(document.documentElement, fontSize);
+  }, [fontSize]);
+
   function dismissWhatsNew() {
     setWhatsNew(null);
     if (hasApi) void api().settings.set("seenChangelogVersion", pkg.version);
@@ -143,8 +155,10 @@ export default function App() {
       return;
     }
     (async () => {
-      const t = (await api().settings.get("theme", "dark")) as Theme;
+      const t = themeValue(await api().settings.get("theme", "dark"));
       setTheme(t);
+      const storedFont = await api().settings.get("editorFontSize", FONT_SIZE_DEFAULT);
+      setFontSize(clampEditorFontSize(storedFont));
       const favs = (await api().settings.get("favorites", [])) as string[];
       setFavorites(favs);
       setReady(true);
@@ -241,6 +255,7 @@ export default function App() {
     setTabs([]);
     setSearchOpen(false);
     setReplaceOpen(false);
+    setSettingsOpen(false);
     setActiveRel(null);
     setContent("");
     contentRef.current = "";
@@ -432,10 +447,49 @@ export default function App() {
     setTabs((prev) => prev.map((t) => (t.relPath === activeRel ? { ...t, mode: next } : t)));
   }
 
-  function toggleTheme() {
-    const next: Theme = theme === "dark" ? "light" : theme === "light" ? "system" : "dark";
+  function changeTheme(next: Theme) {
     setTheme(next);
     if (hasApi) api().settings.set("theme", next);
+  }
+
+  function changeFontSize(next: number) {
+    const size = clampEditorFontSize(next);
+    setFontSize(size);
+    if (hasApi) api().settings.set("editorFontSize", size);
+  }
+
+  function toggleTheme() {
+    const next: Theme = theme === "dark" ? "light" : theme === "light" ? "system" : "dark";
+    changeTheme(next);
+  }
+
+  function openSettings() {
+    if (!vaultOpenRef.current) return;
+    setPaletteOpen(false);
+    settingsOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSettingsOpen(true);
+    setSettingsFocusTick((n) => n + 1);
+  }
+
+  function closeSettings() {
+    setSettingsOpen(false);
+    const rel = activeRel;
+    const mode = tabs.find((t) => t.relPath === rel)?.mode ?? "source";
+    const opener = settingsOpener.current;
+    requestAnimationFrame(() => {
+      if (!rel) {
+        opener?.focus();
+        return;
+      }
+      if (mode === "reading") editorRef.current?.focusReading();
+      else editorRef.current?.focus();
+    });
+  }
+
+  function openCommandPalette(mode: "commands" | "files") {
+    setSettingsOpen(false);
+    setPaletteMode(mode);
+    setPaletteOpen(true);
   }
 
   async function newNote(folder = "") {
@@ -884,7 +938,7 @@ export default function App() {
 
   const commands: Command[] = useMemo(
     () => [
-      { id: "open-note", title: "Open note…", category: "File", run: () => setPaletteMode("files") },
+      { id: "open-note", title: "Open note…", category: "File", run: () => openCommandPalette("files") },
       {
         id: "search-vault",
         title: "Search in vault",
@@ -956,6 +1010,7 @@ export default function App() {
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
       { id: "toggle-panel", title: "Toggle panel", category: "View", hint: "Ctrl+Shift+E", run: () => setShowRight((s) => !s) },
       { id: "toggle-theme", title: "Toggle theme", category: "Appearance", hint: "Ctrl+Shift+L", run: () => toggleTheme() },
+      { id: "open-settings", title: "Open settings", category: "View", hint: "Ctrl+,", run: () => openSettings() },
       { id: "close-vault", title: "Close vault", category: "Vault", run: () => closeVault() },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -979,6 +1034,7 @@ export default function App() {
       void openAdjacentDaily(1);
     },
     showTrash,
+    openSettings,
   });
   actionsRef.current = {
     cycleMode,
@@ -997,6 +1053,7 @@ export default function App() {
       void openAdjacentDaily(1);
     },
     showTrash,
+    openSettings,
   };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the
@@ -1007,14 +1064,16 @@ export default function App() {
       if (!mod) return;
       const k = e.key.toLowerCase();
       const actions = actionsRef.current;
-      if (k === "p") {
+      if (k === ",") {
         e.preventDefault();
-        setPaletteMode("commands");
-        setPaletteOpen(true);
+        if (settingsOpenRef.current) setSettingsFocusTick((n) => n + 1);
+        else actions.openSettings();
+      } else if (k === "p") {
+        e.preventDefault();
+        openCommandPalette("commands");
       } else if (k === "o") {
         e.preventDefault();
-        setPaletteMode("files");
-        setPaletteOpen(true);
+        openCommandPalette("files");
       } else if (e.shiftKey && k === "s") {
         e.preventDefault();
         setShowSidebar((s) => !s);
@@ -1112,6 +1171,7 @@ export default function App() {
                     onToggleTheme={toggleTheme}
                     onCloseVault={closeVault}
                     expandFolder={folderReveal}
+                    onOpenSettings={openSettings}
                   />
                 )}
               </aside>
@@ -1175,10 +1235,7 @@ export default function App() {
                     onFormat={handleFormat}
                     onSearch={() => openVaultSearch()}
                     onAssistant={() => setAssistantOpen((s) => !s)}
-                    onPalette={() => {
-                      setPaletteMode("commands");
-                      setPaletteOpen(true);
-                    }}
+                    onPalette={() => openCommandPalette("commands")}
                   />
                 </div>
               )}
@@ -1204,10 +1261,7 @@ export default function App() {
                 {!activeRel && (
                   <EmptyState
                     onNewNote={() => newNote()}
-                    onOpenFile={() => {
-                      setPaletteMode("files");
-                      setPaletteOpen(true);
-                    }}
+                    onOpenFile={() => openCommandPalette("files")}
                   />
                 )}
               </div>
@@ -1261,6 +1315,16 @@ export default function App() {
             ? (query) => api().search.files(query)
             : undefined
         }
+      />
+
+      <SettingsView
+        open={settingsOpen}
+        theme={theme}
+        fontSize={fontSize}
+        focusTick={settingsFocusTick}
+        onTheme={changeTheme}
+        onFontSize={changeFontSize}
+        onClose={closeSettings}
       />
 
       <PromptModal request={prompt} onClose={() => setPrompt(null)} />

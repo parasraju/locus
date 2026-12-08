@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  FONT_SIZE_DEFAULT,
+  SETTING_ROWS,
+  applyEditorTypography,
+  clampEditorFontSize,
+  readingFontSize,
+  settingsCommand,
+  stepFontSize,
+  stepTheme,
+} from "../src/lib/settings.ts";
+
+test("a missing font size is 16, and values outside 12 to 20 clamp", () => {
+  assert.equal(clampEditorFontSize(undefined), FONT_SIZE_DEFAULT);
+  assert.equal(clampEditorFontSize(null), 16);
+  assert.equal(clampEditorFontSize("16"), 16);
+  assert.equal(clampEditorFontSize(14.5), 16);
+  assert.equal(clampEditorFontSize(11), 12);
+  assert.equal(clampEditorFontSize(21), 20);
+  assert.equal(clampEditorFontSize(16), 16);
+  assert.equal(clampEditorFontSize(12), 12);
+  assert.equal(clampEditorFontSize(20), 20);
+});
+
+test("reading size stays 2px above the editor size", () => {
+  assert.equal(readingFontSize(16), 18);
+  assert.equal(readingFontSize(12), 14);
+  assert.equal(readingFontSize(20), 22);
+  assert.equal(readingFontSize(11), 14);
+});
+
+test("smaller stops at 12 and larger stops at 20", () => {
+  assert.equal(stepFontSize(12, -1), 12);
+  assert.equal(stepFontSize(20, 1), 20);
+  assert.equal(stepFontSize(16, 1), 17);
+  assert.equal(stepTheme("dark", -1), "dark");
+  assert.equal(stepTheme("dark", 1), "light");
+  assert.equal(stepTheme("light", 1), "system");
+  assert.equal(stepTheme("system", 1), "system");
+});
+
+test("the editor and reading columns take the chosen size at once", () => {
+  const props = new Map<string, string>();
+  const root = {
+    style: {
+      setProperty(name: string, value: string) {
+        props.set(name, value);
+      },
+      getPropertyValue(name: string) {
+        return props.get(name) ?? "";
+      },
+    },
+  } as unknown as HTMLElement;
+  applyEditorTypography(root, 18);
+  assert.equal(root.style.getPropertyValue("--locus-editor-font-size"), "18px");
+  assert.equal(root.style.getPropertyValue("--locus-reading-font-size"), "20px");
+  applyEditorTypography(root, 14.5);
+  assert.equal(root.style.getPropertyValue("--locus-editor-font-size"), "16px");
+  assert.equal(root.style.getPropertyValue("--locus-reading-font-size"), "18px");
+});
+
+test("arrow keys change the focused theme or font size, and Escape closes", () => {
+  const base = {
+    mod: false,
+    category: "editor" as const,
+    categories: ["appearance", "editor"] as const,
+    theme: "dark" as const,
+    fontSize: 18,
+  };
+  assert.deepEqual(
+    settingsCommand({ ...base, key: "ArrowRight", focus: "font" }),
+    { type: "font-size", fontSize: 19 },
+  );
+  assert.deepEqual(
+    settingsCommand({ ...base, key: "ArrowLeft", focus: "theme", theme: "light" }),
+    { type: "theme", theme: "dark" },
+  );
+  assert.deepEqual(settingsCommand({ ...base, key: "Escape", focus: "font" }), { type: "close" });
+  assert.deepEqual(
+    settingsCommand({ ...base, key: "ArrowDown", focus: "category", category: "appearance" }),
+    { type: "category", category: "editor" },
+  );
+});
+
+test("settings offers theme and font size, with the system theme description", () => {
+  assert.deepEqual(
+    SETTING_ROWS.map((row) => row.label),
+    ["Theme", "Font size"],
+  );
+  assert.equal(SETTING_ROWS.find((row) => row.id === "theme")?.description, "System follows this computer.");
+  assert.equal(SETTING_ROWS.find((row) => row.id === "font-size")?.description, "Body size. Reading view stays 2px larger.");
+});

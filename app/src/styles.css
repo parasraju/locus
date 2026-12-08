@@ -90,6 +90,8 @@ body,
 
 html {
   --measure-locus-read: 40rem;
+  --locus-editor-font-size: 16px;
+  --locus-reading-font-size: 18px;
   color-scheme: dark;
 }
 
@@ -235,14 +237,14 @@ textarea.border:focus {
 /* ------------------------------------------------------------------ */
 .locus-prose {
   font-family: var(--font-locus-sans);
-  font-size: 16px;
+  font-size: var(--locus-editor-font-size);
   line-height: 1.7;
   color: var(--color-locus-ink);
   letter-spacing: -0.011em;
 }
 .locus-prose.reading {
   font-family: var(--font-locus-serif);
-  font-size: 18px;
+  font-size: var(--locus-reading-font-size);
   line-height: 1.75;
   letter-spacing: 0;
 }
@@ -420,7 +422,7 @@ textarea.border:focus {
 .cm-editor {
   height: 100%;
   font-family: var(--font-locus-sans);
-  font-size: 16px;
+  font-size: var(--locus-editor-font-size);
   line-height: 1.7;
   color: var(--color-locus-ink) !important;
   background: transparent !important;
@@ -441,7 +443,7 @@ textarea.border:focus {
   padding-right: max(2rem, calc((100% - var(--measure-locus-read)) / 2));
   caret-color: var(--color-locus-accent);
   font-family: var(--font-locus-sans);
-  font-size: 16px;
+  font-size: var(--locus-editor-font-size);
   line-height: 1.7;
   letter-spacing: -0.011em;
 }
