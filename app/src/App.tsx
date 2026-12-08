@@ -23,7 +23,7 @@ import {
   templateContextForNote,
   templatesFolderExists,
 } from "./lib/templates";
-import { findNote } from "./lib/resolveNote";
+import { createNoteOffer, resolveWikilink } from "./lib/wikilinkOpen";
 import type { ToolbarFormat } from "./lib/formatActions";
 import { VaultGate } from "./components/VaultGate";
 import { Explorer } from "./components/Explorer";
@@ -594,19 +594,44 @@ export default function App() {
   }
 
   function openByTitle(target: string) {
-    const hash = target.indexOf("#");
-    const name = (hash >= 0 ? target.slice(0, hash) : target).trim();
-    const heading = hash >= 0 ? target.slice(hash + 1).trim() : "";
-    const hit = findNote(files, name);
-    if (!hit) {
-      toast(`No note named "${name || target}"`);
+    const resolved = resolveWikilink(files, target);
+    if (resolved.kind === "note") {
+      const relPath = resolved.relPath;
+      const heading = resolved.heading;
+      void openNote(relPath).then(() => {
+        if (!heading) return;
+        headingSeq.current += 1;
+        setHeadingJump({ rel: relPath, heading, id: headingSeq.current });
+      });
       return;
     }
-    void openNote(hit).then(() => {
-      if (!heading) return;
-      headingSeq.current += 1;
-      setHeadingJump({ rel: hit, heading, id: headingSeq.current });
+    if (resolved.kind === "invalid") {
+      toast(`No note named "${resolved.name || target}"`);
+      return;
+    }
+    const relPath = resolved.relPath;
+    const name = resolved.name;
+    const offer = createNoteOffer(name);
+    setPrompt({
+      title: offer.title,
+      body: offer.body,
+      hideInput: true,
+      submitLabel: offer.submitLabel,
+      onSubmit: () => {
+        void createLinkedNote(relPath, name);
+      },
     });
+  }
+
+  async function createLinkedNote(relPath: string, name: string) {
+    try {
+      await api().fs.createNote(relPath, `# ${name}\n\n`);
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+      return;
+    }
+    await refreshFiles();
+    await openNote(relPath);
   }
 
   function onTaskToggle(offset: number, checked: boolean) {

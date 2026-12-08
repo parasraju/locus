@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import type { ReactElement, ReactNode } from "react";
-import { findNote, type NoteFile } from "./resolveNote";
+import type { NoteFile } from "./resolveNote";
+import { wikilinkClassName } from "./wikilinkOpen.ts";
 import { wikilinkHrefTarget } from "./wikilinkTarget";
 import { noteUrlTransform } from "./urlTransform";
 import { previewRehypePlugins, previewRemarkPlugins, renderMarkdownBlocks, createBlockCache } from "./markdownBlocks";
@@ -95,11 +96,10 @@ const PreviewBlock = memo(function PreviewBlock({
           if (typeof href === "string" && href.startsWith("locus://")) {
             const target = wikilinkHrefTarget(href);
             const note = target.split("#")[0] ?? target;
-            const missing = files ? findNote(files, note) === null : false;
             return (
               <a
                 href="#"
-                className={`locus-wikilink underline decoration-dotted${missing ? " locus-wikilink-missing" : ""}`}
+                className={wikilinkClassName(files, note)}
                 onClick={(event) => {
                   event.preventDefault();
                   handlers.current.onOpenNote?.(target);
