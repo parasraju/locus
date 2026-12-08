@@ -34,7 +34,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Download
 
-The latest release is 0.2.0. It includes a Windows installer and a portable `.exe`. Both are on the [Releases page](https://github.com/parasraju/locus/releases).
+The latest release is 0.2.0. It includes a Windows installer and a portable `.exe`. Both are on the [Releases page](https://github.com/parasraju/locus/releases). The landing page is [site/index.html](site/index.html).
 
 ## Set up, run, and test
 
