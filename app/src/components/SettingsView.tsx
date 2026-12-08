@@ -4,8 +4,10 @@ import type { LineWidth, Theme } from "../types";
 import {
   LINE_WIDTH_ORDER,
   SETTING_ROWS,
+  SETTINGS_NO_MATCH,
   SETTINGS_STORAGE_NOTE,
   categoriesFor,
+  filterSettingRows,
   resetSetting,
   settingsCommand,
   settingShowsReset,
@@ -38,14 +40,25 @@ const THEME_LABEL: Record<Theme, string> = {
 export function SettingsView(props: SettingsViewProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [category, setCategory] = useState<SettingCategoryId>("appearance");
-  const [focus, setFocus] = useState<SettingsFocus>("theme");
-  const categories = categoriesFor(SETTING_ROWS);
+  const [focus, setFocus] = useState<SettingsFocus>("search");
+  const [query, setQuery] = useState("");
+  const matched = filterSettingRows(SETTING_ROWS, query);
+  const categories = categoriesFor(matched);
+  const activeCategory = categories.some((item) => item.id === category)
+    ? category
+    : (categories[0]?.id ?? category);
   const categoryIds = categories.map((item) => item.id);
 
   useEffect(() => {
     if (!props.open) return;
     const root = dialogRef.current;
     if (!root) return;
+    const search = root.querySelector<HTMLElement>("[data-settings-focus='search']");
+    if (search) {
+      search.focus();
+      setFocus("search");
+      return;
+    }
     const selected = root.querySelector<HTMLElement>("[data-settings-focus='theme'][aria-checked='true']");
     const first = selected ?? root.querySelector<HTMLElement>("[data-settings-focus='theme']");
     first?.focus();
@@ -65,7 +78,7 @@ export function SettingsView(props: SettingsViewProps) {
 
   if (!props.open) return null;
 
-  const rows = SETTING_ROWS.filter((row) => row.category === category);
+  const rows = matched.filter((row) => row.category === activeCategory);
   const blocks = groupBlocks(rows);
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -77,7 +90,7 @@ export function SettingsView(props: SettingsViewProps) {
       key: event.key,
       mod: event.ctrlKey || event.metaKey,
       focus,
-      category,
+      category: activeCategory,
       categories: categoryIds,
       theme: props.theme,
       fontSize: props.fontSize,
@@ -86,13 +99,11 @@ export function SettingsView(props: SettingsViewProps) {
     if (command.type === "none") return;
     event.preventDefault();
     if (command.type === "close") props.onClose();
-    else if (command.type === "focus-first") {
-      const selected = dialogRef.current?.querySelector<HTMLElement>(
-        "[data-settings-focus='theme'][aria-checked='true']",
-      );
-      selected?.focus();
-      setFocus("theme");
-    }     else if (command.type === "category") {
+    else if (command.type === "focus-first" || command.type === "focus-search") {
+      const search = dialogRef.current?.querySelector<HTMLElement>("[data-settings-focus='search']");
+      search?.focus();
+      setFocus("search");
+    } else if (command.type === "category") {
       setCategory(command.category);
       setFocus("category");
       dialogRef.current?.querySelector<HTMLElement>(`[data-category='${command.category}']`)?.focus();
@@ -117,17 +128,26 @@ export function SettingsView(props: SettingsViewProps) {
       >
         <div className="sm:w-44 sm:shrink-0 sm:border-r sm:border-locus-border sm:pr-4">
           <h2 className="text-locus-ui font-semibold text-locus-ink">Settings</h2>
+          <input
+            aria-label="Filter settings"
+            placeholder="Filter settings"
+            data-settings-focus="search"
+            className="mt-3 h-8 w-full rounded-locus-md border border-locus-border bg-locus-bg px-2 text-locus-ui text-locus-ink placeholder:text-locus-ink-muted"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onFocus={() => setFocus("search")}
+          />
           <div className="mt-3 flex gap-1 sm:flex-col" role="tablist" aria-label="Settings categories">
             {categories.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 role="tab"
-                aria-selected={item.id === category}
+                aria-selected={item.id === activeCategory}
                 data-settings-focus="category"
                 data-category={item.id}
                 className={`rounded-locus-md px-2 py-1.5 text-left text-locus-ui ${
-                  item.id === category
+                  item.id === activeCategory
                     ? "bg-locus-accent-soft font-medium text-locus-ink"
                     : "text-locus-ink-secondary hover:bg-locus-surface-hover hover:text-locus-ink"
                 }`}
@@ -141,6 +161,9 @@ export function SettingsView(props: SettingsViewProps) {
         </div>
         <div className="mt-4 min-w-0 flex-1 sm:mt-0 sm:pl-4">
           <p className="mb-4 text-locus-meta text-locus-ink-muted">{SETTINGS_STORAGE_NOTE}</p>
+          {matched.length === 0 && (
+            <p className="text-locus-ui text-locus-ink-secondary">{SETTINGS_NO_MATCH}</p>
+          )}
           {blocks.map((block) => (
             <section key={block.name} className="mb-6 last:mb-0">
               <div className="locus-section-label px-0">{block.name}</div>

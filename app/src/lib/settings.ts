@@ -6,6 +6,7 @@ export const FONT_SIZE_MAX = 20;
 export const FONT_SIZE_DEFAULT = 16;
 export const THEME_DEFAULT: Theme = "dark";
 export const SETTINGS_STORAGE_NOTE = "Settings are stored locally on this machine.";
+export const SETTINGS_NO_MATCH = "No settings match.";
 export const THEME_ORDER = ["dark", "light", "system"] as const satisfies readonly Theme[];
 export const LINE_WIDTH_DEFAULT: LineWidth = "default";
 export const LINE_WIDTH_ORDER = ["narrow", "default", "wide"] as const satisfies readonly LineWidth[];
@@ -70,6 +71,16 @@ export function categoriesFor(
   rows: readonly SettingRow[],
 ): { id: SettingCategoryId; label: string }[] {
   return CATEGORY_ORDER.filter((category) => rows.some((row) => row.category === category.id));
+}
+
+export function filterSettingRows<T extends SettingRow>(rows: readonly T[], query: string): T[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...rows];
+  return rows.filter((row) => {
+    const label = row.label.toLowerCase();
+    const description = row.description.toLowerCase();
+    return label.includes(needle) || description.includes(needle);
+  });
 }
 
 export function clampEditorFontSize(value: unknown): number {
@@ -181,6 +192,7 @@ export type SettingsCommand =
   | { type: "theme"; theme: Theme }
   | { type: "font-size"; fontSize: number }
   | { type: "line-width"; lineWidth: LineWidth }
+  | { type: "focus-search" }
   | { type: "none" };
 
 export function settingsCommand(input: {
@@ -195,6 +207,7 @@ export function settingsCommand(input: {
 }): SettingsCommand {
   const key = input.key;
   if (key === "Escape") return { type: "close" };
+  if (input.mod && key.toLowerCase() === "f") return { type: "focus-search" };
   if (input.mod && key === ",") return { type: "focus-first" };
 
   if (key === "ArrowUp" || key === "ArrowDown") {

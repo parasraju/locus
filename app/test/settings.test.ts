@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   FONT_SIZE_DEFAULT,
+  SETTINGS_NO_MATCH,
   SETTINGS_STORAGE_NOTE,
   SETTING_ROWS,
   applyEditorTypography,
   clampEditorFontSize,
   readingFontSize,
   chooseVaultFolder,
+  filterSettingRows,
   lineWidthMeasure,
   resetSetting,
   settingShowsReset,
@@ -85,6 +87,32 @@ test("arrow keys change the focused theme or font size, and Escape closes", () =
   assert.deepEqual(
     settingsCommand({ ...base, key: "ArrowDown", focus: "category", category: "appearance" }),
     { type: "category", category: "editor" },
+  );
+});
+
+test("a settings query matches the label and the description", () => {
+  const font = filterSettingRows(SETTING_ROWS, "font").map((row) => row.label);
+  const theme = filterSettingRows(SETTING_ROWS, "theme").map((row) => row.label);
+  assert.deepEqual(font, ["Font size"]);
+  assert.equal(theme.includes("Theme"), true);
+  assert.equal(theme.includes("Font size"), false);
+  assert.deepEqual(
+    filterSettingRows(SETTING_ROWS, "   ").map((row) => row.id),
+    SETTING_ROWS.map((row) => row.id),
+  );
+  assert.deepEqual(filterSettingRows(SETTING_ROWS, "zzzz-no-hit"), []);
+  assert.equal(SETTINGS_NO_MATCH, "No settings match.");
+  assert.deepEqual(
+    settingsCommand({
+      key: "f",
+      mod: true,
+      focus: "theme",
+      category: "appearance",
+      categories: ["appearance"],
+      theme: "dark",
+      fontSize: 16,
+    }),
+    { type: "focus-search" },
   );
 });
 

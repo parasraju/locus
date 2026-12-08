@@ -1101,6 +1101,9 @@ export default function App() {
       } else if (e.shiftKey && k === "f") {
         e.preventDefault();
         actions.openVaultSearch();
+      } else if (k === "f" && settingsOpenRef.current) {
+        e.preventDefault();
+        setSettingsFocusTick((n) => n + 1);
       } else if (k === "e") {
         e.preventDefault();
         actions.cycleMode();
