@@ -17,6 +17,7 @@ const { listTrash, moveToTrash, parseTrashRel, restoreFromTrash } = require("./t
 const { titleOf } = require("./noteTitle.cjs");
 const { applySavedHeadings } = require("./headingLinks.cjs");
 const { exportDefaultName, writeChosenFile, writePdfFile } = require("./exportFile.cjs");
+const { planMarkdownImport, applyMarkdownImport } = require("./importFolder.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -109,6 +110,7 @@ let watcherPending = [];
 let cachedEntries = [];
 let contentCache = new Map();
 let contentCacheOrder = [];
+let pendingImport = null;
 
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -580,6 +582,35 @@ function registerIpc() {
     });
   });
 
+  ipcMain.handle("import:plan", async (_e, sourcePath) => {
+    if (!activeVault) throw new Error("No active vault");
+    const source = path.resolve(assertString(sourcePath, "sourcePath"));
+    const stat = await fsp.stat(source);
+    if (!stat.isDirectory()) throw new Error("Not a folder");
+    const plan = await planMarkdownImport({ sourceRoot: source, vaultRoot: activeVault });
+    pendingImport = plan;
+    return {
+      destination: plan.destination,
+      fileCount: plan.copies.length,
+      conflicts: plan.conflicts,
+      message: plan.message,
+    };
+  });
+
+  ipcMain.handle("import:apply", async () => {
+    const plan = pendingImport;
+    pendingImport = null;
+    if (!plan || !activeVault || plan.destination !== activeVault) return { copied: 0, skipped: [] };
+    const result = await applyMarkdownImport(plan);
+    await refreshIndex();
+    return result;
+  });
+
+  ipcMain.handle("import:cancel", async () => {
+    pendingImport = null;
+    return true;
+  });
+
   ipcMain.handle("shell:reveal", async (_e, relPath) => {
     const full = safeResolve(assertRelPath(relPath));
     shell.showItemInFolder(full);
@@ -631,6 +662,7 @@ async function closeVaultInternal() {
     watcher = null;
   }
   activeVault = null;
+  pendingImport = null;
   cachedEntries = [];
   contentCache = new Map();
   contentCacheOrder = [];

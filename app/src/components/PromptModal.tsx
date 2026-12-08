@@ -8,6 +8,7 @@ export interface PromptRequest {
   submitLabel?: string;
   hideInput?: boolean;
   onSubmit: (value: string) => void;
+  onDismiss?: () => void;
 }
 
 export function PromptModal({
@@ -41,6 +42,11 @@ export function PromptModal({
 
   const req = request;
 
+  function dismiss() {
+    req.onDismiss?.();
+    onClose();
+  }
+
   function commit() {
     if (req.hideInput) {
       req.onSubmit(req.initial ?? "");
@@ -57,14 +63,14 @@ export function PromptModal({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-locus-ink/20"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) dismiss();
       }}
     >
       <div
         className="w-80 rounded-locus-lg border border-locus-border bg-locus-surface p-4 shadow-locus-pop"
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
-          if (e.key === "Escape") onClose();
+          if (e.key === "Escape") dismiss();
         }}
       >
         <h2 className="text-lg font-semibold tracking-tight text-locus-ink">{request.title}</h2>
@@ -84,7 +90,7 @@ export function PromptModal({
         <div className="mt-3 flex justify-end gap-2">
           <button
             className="h-8 rounded-locus-md px-3 text-locus-ui text-locus-ink-secondary hover:bg-locus-surface-hover"
-            onClick={onClose}
+            onClick={dismiss}
           >
             Cancel
           </button>

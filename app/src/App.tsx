@@ -655,6 +655,53 @@ export default function App() {
     handleChange(rel, next);
   }
 
+  async function importMarkdownFolder() {
+    if (!vault) {
+      toast("Open a vault first");
+      return;
+    }
+    const source = await api().vault.pickFolder();
+    if (!source) return;
+    try {
+      const plan = await api().import.plan(source);
+      if (plan.fileCount === 0 && plan.conflicts.length === 0) {
+        await api().import.cancel();
+        toast("That folder has no Markdown files");
+        return;
+      }
+      if (plan.fileCount === 0) {
+        await api().import.cancel();
+        toast(plan.message, "error");
+        return;
+      }
+      setPrompt({
+        title: "Import Markdown folder",
+        body: plan.message,
+        hideInput: true,
+        submitLabel: "Import",
+        onDismiss: () => {
+          void api().import.cancel();
+        },
+        onSubmit: () => {
+          void confirmImport();
+        },
+      });
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
+  async function confirmImport() {
+    try {
+      const result = await api().import.apply();
+      await refreshFiles();
+      const noun = result.copied === 1 ? "file" : "files";
+      toast(`Imported ${result.copied} ${noun}`);
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
   async function exportNote(kind: "html" | "pdf") {
     const rel = activeRelRef.current;
     if (!rel) {
@@ -850,6 +897,7 @@ export default function App() {
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
       { id: "export-html", title: "Export note to HTML", category: "File", run: () => void exportNote("html") },
       { id: "export-pdf", title: "Export note to PDF", category: "File", run: () => void exportNote("pdf") },
+      { id: "import-markdown", title: "Import Markdown folder", category: "File", run: () => void importMarkdownFolder() },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
       { id: "toggle-panel", title: "Toggle panel", category: "View", hint: "Ctrl+Shift+E", run: () => setShowRight((s) => !s) },
