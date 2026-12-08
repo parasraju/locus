@@ -6,6 +6,12 @@ export interface FlatEntry {
   mtime?: number;
 }
 
+export interface TrashedItem {
+  trashRel: string;
+  originalPath: string;
+  date: string;
+}
+
 export interface SearchResult {
   relPath: string;
   title: string;

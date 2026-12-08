@@ -481,6 +481,41 @@ export default function App() {
     await openDailyOn(new Date());
   }
 
+  async function restoreTrashed(trashRel: string) {
+    try {
+      const restored = await api().trash.restore(trashRel);
+      await refreshFiles();
+      toast(`Restored ${restored.originalPath}`);
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
+  async function showTrash() {
+    if (!vaultOpenRef.current) return;
+    try {
+      const items = await api().trash.list();
+      if (items.length === 0) {
+        toast("Trash is empty");
+        return;
+      }
+      setChoice({
+        title: "Trash",
+        items: items.map((item) => ({
+          id: item.trashRel,
+          title: item.originalPath,
+          detail: item.date,
+        })),
+        empty: "Trash is empty",
+        onSubmit: (id) => {
+          void restoreTrashed(id);
+        },
+      });
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
   async function openAdjacentDaily(delta: number) {
     if (!vaultOpenRef.current) return;
     const config = await loadDailyConfig();
@@ -742,6 +777,14 @@ export default function App() {
           void actionsRef.current.openNextDaily();
         },
       },
+      {
+        id: "show-trash",
+        title: "Show trash",
+        category: "File",
+        run: () => {
+          void actionsRef.current.showTrash();
+        },
+      },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
@@ -769,6 +812,7 @@ export default function App() {
     openNextDaily: () => {
       void openAdjacentDaily(1);
     },
+    showTrash,
   });
   actionsRef.current = {
     cycleMode,
@@ -786,6 +830,7 @@ export default function App() {
     openNextDaily: () => {
       void openAdjacentDaily(1);
     },
+    showTrash,
   };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the

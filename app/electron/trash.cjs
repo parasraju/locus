@@ -64,4 +64,64 @@ async function moveToTrash({ vaultRoot, relPath, now }) {
   return dest;
 }
 
-module.exports = { moveToTrash };
+function parseTrashRel(relPath) {
+  if (typeof relPath !== "string") return null;
+  const parts = relPath.split("/").filter((part) => part.length > 0);
+  if (parts.length < 4 || parts[0] !== ".locus" || parts[1] !== "trash") return null;
+  if (parts.some((part) => part === "." || part === "..")) return null;
+  const dateMatch = parts[2].match(/^(\d{4}-\d{2}-\d{2})(?:-\d+)?$/);
+  if (!dateMatch) return null;
+  return {
+    date: dateMatch[1],
+    originalPath: parts.slice(3).join("/"),
+  };
+}
+
+async function walkFiles(dir, visit) {
+  let entries;
+  try {
+    entries = await fsp.readdir(dir, { withFileTypes: true });
+  } catch (err) {
+    if (err && typeof err === "object" && err.code === "ENOENT") return;
+    throw err;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) await walkFiles(full, visit);
+    else if (entry.isFile()) await visit(full);
+  }
+}
+
+async function listTrash({ vaultRoot }) {
+  const { root } = vaultRelative(vaultRoot, ".locus");
+  const items = [];
+  await walkFiles(path.join(root, ".locus", "trash"), async (full) => {
+    const rel = path.relative(root, full).split(path.sep).join("/");
+    const parsed = parseTrashRel(rel);
+    if (!parsed) return;
+    items.push({ trashRel: rel, originalPath: parsed.originalPath, date: parsed.date });
+  });
+  items.sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    const byPath = a.originalPath.localeCompare(b.originalPath);
+    if (byPath !== 0) return byPath;
+    return a.trashRel.localeCompare(b.trashRel);
+  });
+  return items;
+}
+
+async function restoreFromTrash({ vaultRoot, trashRel }) {
+  const { root, rel, source } = vaultRelative(vaultRoot, trashRel);
+  const parsed = parseTrashRel(rel);
+  if (!parsed) throw new Error("Not a trashed item");
+  const destination = vaultRelative(root, parsed.originalPath);
+  if (await pathExists(destination.source)) {
+    throw new Error(`A file already exists at ${parsed.originalPath}`);
+  }
+  if (!(await pathExists(source))) throw new Error("Trashed item is missing");
+  await fsp.mkdir(path.dirname(destination.source), { recursive: true });
+  await fsp.rename(source, destination.source);
+  return { originalPath: parsed.originalPath, date: parsed.date };
+}
+
+module.exports = { moveToTrash, listTrash, restoreFromTrash, parseTrashRel };

@@ -1,4 +1,4 @@
-import type { FlatEntry, SearchResult, Settings, Theme } from "./types";
+import type { FlatEntry, SearchResult, Settings, Theme, TrashedItem } from "./types";
 
 interface LocusApi {
   settings: {
@@ -22,6 +22,10 @@ interface LocusApi {
     rename: (oldRel: string, newRel: string) => Promise<{ rewritten: number }>;
     trash: (relPath: string) => Promise<boolean>;
     reveal: (relPath: string) => Promise<boolean>;
+  };
+  trash: {
+    list: () => Promise<TrashedItem[]>;
+    restore: (trashRel: string) => Promise<{ originalPath: string; date: string }>;
   };
   search: {
     notes: (query: string, opts?: { caseSensitive?: boolean; regex?: boolean; folder?: string }) => Promise<SearchResult[]>;
