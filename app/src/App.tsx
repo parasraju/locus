@@ -2,7 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { elapsedMs, formatFirstNoteTiming, monotonicNow } from "../electron/startupTiming.js";
 import { api, hasApi } from "./api";
 import type { Command, EditorMode, FlatEntry, Tab, Theme } from "./types";
-import { applyTaskToggle, todayIso } from "./lib/format";
+import { applyTaskToggle } from "./lib/format";
+import {
+  DEFAULT_DAILY_FOLDER,
+  DEFAULT_DAILY_PATTERN,
+  DEFAULT_DAILY_TEMPLATE,
+  dailyNoteRelPath,
+  normalizeDailyConfig,
+  planDailyNote,
+  type DailyNoteConfig,
+} from "./lib/dailyNotes";
 import {
   TEMPLATES_MISSING,
   listTemplates,
@@ -24,6 +33,7 @@ import { RightPanel } from "./components/RightPanel";
 import { Toolbar } from "./components/Toolbar";
 import { PromptModal, type PromptRequest } from "./components/PromptModal";
 import { ChoiceList, type ChoiceRequest } from "./components/ChoiceList";
+import { DailyNoteSettings } from "./components/DailyNoteSettings";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { EmptyState } from "./components/EmptyState";
 import { X } from "lucide-react";
@@ -60,6 +70,12 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [prompt, setPrompt] = useState<PromptRequest | null>(null);
   const [choice, setChoice] = useState<ChoiceRequest | null>(null);
+  const [dailyConfig, setDailyConfig] = useState<DailyNoteConfig>({
+    folder: DEFAULT_DAILY_FOLDER,
+    pattern: DEFAULT_DAILY_PATTERN,
+    templatePath: DEFAULT_DAILY_TEMPLATE,
+  });
+  const [dailySettingsOpen, setDailySettingsOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [toolbarHover, setToolbarHover] = useState(false);
   const [toolbarTyping, setToolbarTyping] = useState(false);
@@ -380,17 +396,61 @@ export default function App() {
     });
   }
 
-  async function openDaily() {
-    if (!vault) return;
-    const name = todayIso();
-    const rel = `${name}.md`;
-    try {
-      await api().fs.createNote(rel, `# ${name}\n\n`);
-    } catch {
-      // File already exists — just open it
+  async function loadDailyConfig(): Promise<DailyNoteConfig> {
+    const folder = await api().settings.get("dailyNoteFolder", DEFAULT_DAILY_FOLDER);
+    const pattern = await api().settings.get("dailyNotePattern", DEFAULT_DAILY_PATTERN);
+    const templatePath = await api().settings.get("dailyNoteTemplate", DEFAULT_DAILY_TEMPLATE);
+    const config = normalizeDailyConfig({ folder, pattern, templatePath });
+    setDailyConfig(config);
+    return config;
+  }
+
+  async function openDailyOn(day: Date, config?: DailyNoteConfig) {
+    if (!vaultOpenRef.current) return;
+    const resolved = config ?? (await loadDailyConfig());
+    const rel = dailyNoteRelPath(resolved, day);
+    const exists = filesRef.current.some((entry) => !entry.isDir && entry.relPath === rel);
+    const template = exists ? null : await api().fs.read(resolved.templatePath);
+    const plan = planDailyNote({
+      config: resolved,
+      day,
+      clock: new Date(),
+      exists,
+      template,
+    });
+    if (plan.create && plan.body != null) {
+      try {
+        await api().fs.createNote(plan.relPath, plan.body);
+        if (plan.notice) toast(plan.notice);
+      } catch (error) {
+        const message = String((error as Error).message ?? error);
+        if (!/Already exists/i.test(message)) {
+          toast(message, "error");
+          return;
+        }
+      }
     }
     await refreshFiles();
-    await openNote(rel);
+    await openNote(plan.relPath);
+  }
+
+  async function openDaily() {
+    await openDailyOn(new Date());
+  }
+
+  async function openDailySettings() {
+    if (!vaultOpenRef.current) return;
+    await loadDailyConfig();
+    setDailySettingsOpen(true);
+  }
+
+  async function saveDailySettings(config: DailyNoteConfig) {
+    const next = normalizeDailyConfig(config);
+    await api().settings.set("dailyNoteFolder", next.folder);
+    await api().settings.set("dailyNotePattern", next.pattern);
+    await api().settings.set("dailyNoteTemplate", next.templatePath);
+    setDailyConfig(next);
+    setDailySettingsOpen(false);
   }
 
   async function renameFile(oldRel: string, newRel: string) {
@@ -607,7 +667,15 @@ export default function App() {
         category: "File",
         run: () => actionsRef.current.newNoteFromTemplate(),
       },
-      { id: "daily", title: "Open daily note", category: "File", hint: "Ctrl+J", run: () => openDaily() },
+      { id: "daily", title: "Open daily note", category: "File", hint: "Ctrl+J", run: () => actionsRef.current.openDaily() },
+      {
+        id: "daily-settings",
+        title: "Daily note settings",
+        category: "File",
+        run: () => {
+          void actionsRef.current.openDailySettings();
+        },
+      },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
@@ -628,6 +696,7 @@ export default function App() {
     openVaultSearch,
     insertTemplate,
     newNoteFromTemplate,
+    openDailySettings,
   });
   actionsRef.current = {
     cycleMode,
@@ -638,6 +707,7 @@ export default function App() {
     openVaultSearch,
     insertTemplate,
     newNoteFromTemplate,
+    openDailySettings,
   };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the
@@ -891,6 +961,14 @@ export default function App() {
 
       <PromptModal request={prompt} onClose={() => setPrompt(null)} />
       <ChoiceList request={choice} onClose={() => setChoice(null)} />
+      <DailyNoteSettings
+        open={dailySettingsOpen}
+        initial={dailyConfig}
+        onClose={() => setDailySettingsOpen(false)}
+        onSave={(config) => {
+          void saveDailySettings(config);
+        }}
+      />
 
       <div className="pointer-events-none fixed bottom-8 right-4 z-50 flex flex-col gap-2">
         {toasts.map((t) => (

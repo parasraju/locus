@@ -21,6 +21,9 @@ export interface Settings {
   theme: Theme;
   recentVaults: string[];
   favorites: string[];
+  dailyNoteFolder?: string;
+  dailyNotePattern?: string;
+  dailyNoteTemplate?: string;
 }
 
 export type EditorMode = "source" | "split" | "reading";
