@@ -13,6 +13,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const chokidar = require("chokidar");
+const { vaultErrorMessage } = require("./vaultError.cjs");
 const { listTrash, moveToTrash, parseTrashRel, restoreFromTrash } = require("./trash.cjs");
 const { titleOf } = require("./noteTitle.cjs");
 const { applySavedHeadings } = require("./headingLinks.cjs");
@@ -552,6 +553,7 @@ function registerIpc() {
   });
 
   ipcMain.handle("vault:create", async (_e, parentPath, name) => {
+    try {
     const safeParent = assertString(parentPath, "parentPath");
     const cleaned = ensureSafeName(assertString(name, "name"));
     const dir = path.join(safeParent, cleaned);
@@ -566,9 +568,13 @@ function registerIpc() {
       );
     }
     return dir;
+    } catch (err) {
+      throw new Error(vaultErrorMessage(err));
+    }
   });
 
   ipcMain.handle("vault:open", async (_e, vaultPath) => {
+    try {
     const openStart = monotonicNow();
     const resolved = path.resolve(assertString(vaultPath, "vaultPath"));
     const stat = await fsp.stat(resolved);
@@ -601,6 +607,9 @@ function registerIpc() {
       }),
     );
     return { path: resolved, count: fileCount };
+    } catch (err) {
+      throw new Error(vaultErrorMessage(err));
+    }
   });
 
   ipcMain.handle("vault:close", async () => {

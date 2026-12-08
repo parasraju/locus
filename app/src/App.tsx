@@ -30,6 +30,7 @@ import { exportStyles, noteExportDocument, renderMermaidSvg } from "./lib/export
 const noteExportCss = exportStyles(katexCss);
 import type { ToolbarFormat } from "./lib/formatActions";
 import { currentModPlatform, shortcutLabel } from "./lib/modKey";
+import { vaultErrorMessage, vaultFailureKind, type VaultFailureKind } from "./lib/vaultError";
 import { applyEditorTypography, chooseVaultFolder, clampEditorFontSize, FONT_SIZE_DEFAULT, LINE_WIDTH_DEFAULT, lineWidthValue, themeValue } from "./lib/settings";
 import { VaultGate } from "./components/VaultGate";
 import { SettingsView } from "./components/SettingsView";
@@ -85,6 +86,7 @@ export default function App() {
   const [searchFocus, setSearchFocus] = useState(0);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [vaultError, setVaultError] = useState<{ path: string; message: string; kind: VaultFailureKind } | null>(null);
   const [prompt, setPrompt] = useState<PromptRequest | null>(null);
   const [choice, setChoice] = useState<ChoiceRequest | null>(null);
   const [dailyConfig, setDailyConfig] = useState<DailyNoteConfig>({
@@ -269,6 +271,7 @@ export default function App() {
 
   async function openVault(path: string) {
     try {
+      setVaultError(null);
       const res = await api().vault.open(path);
       const openedAt = monotonicNow();
       vaultOpenRef.current = true;
@@ -289,7 +292,9 @@ export default function App() {
       await openNote(note.relPath);
     } catch (e) {
       firstNoteRender.current = null;
-      toast(String((e as Error).message ?? e), "error");
+      const message = vaultErrorMessage(e);
+      setVaultError({ path, message, kind: vaultFailureKind(e) });
+      if (vaultOpenRef.current) toast(message, "error");
     }
   }
 
@@ -1157,7 +1162,14 @@ export default function App() {
   return (
     <div className="flex h-full flex-col bg-locus-bg text-locus-ink">
       {!vault ? (
-        <VaultGate onOpenVault={openVault} />
+        <VaultGate
+          onOpenVault={openVault}
+          openError={vaultError}
+          onForget={(path) => {
+            void api().vault.removeRecent(path);
+            setVaultError((current) => (current?.path === path ? null : current));
+          }}
+        />
       ) : (
         <>
           <div className="relative flex min-h-0 flex-1">

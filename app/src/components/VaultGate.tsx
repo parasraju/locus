@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { vaultErrorMessage, type VaultFailureKind } from "../lib/vaultError";
 import { FolderOpen, FolderPlus, History, X } from "lucide-react";
 import icon from "../assets/icon.png";
 
 interface VaultGateProps {
   onOpenVault: (path: string) => void;
+  openError?: { path: string; message: string; kind: VaultFailureKind } | null;
+  onForget?: (path: string) => void;
 }
 
-export function VaultGate({ onOpenVault }: VaultGateProps) {
+export function VaultGate({ onOpenVault, openError, onForget }: VaultGateProps) {
   const [recents, setRecents] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +28,7 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
       const folder = await api().vault.pickFolder();
       if (folder) onOpenVault(folder);
     } catch (e) {
-      setError(String((e as Error).message ?? e));
+      setError(vaultErrorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -43,7 +46,7 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
       const path = await api().vault.create(parentPath, createName.trim());
       onOpenVault(path);
     } catch (e) {
-      setError(String((e as Error).message ?? e));
+      setError(vaultErrorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -151,10 +154,22 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
           </div>
         )}
 
-        {error && (
-          <p className="mt-4 rounded-locus-md border border-locus-danger/40 bg-locus-danger/10 p-2 text-locus-ui text-locus-danger">
-            {error}
-          </p>
+        {(error || openError) && (
+          <div role="alert" className="mt-4 rounded-locus-md border border-locus-danger/40 bg-locus-danger/10 p-2 text-locus-ui text-locus-danger">
+            <p>{openError?.message ?? error}</p>
+            {openError?.kind === "missing" && (
+              <div className="mt-2">
+                <p className="text-locus-ink-secondary">Files on disk are not touched.</p>
+                <button
+                  type="button"
+                  className="mt-2 text-locus-ui font-medium text-locus-accent-text"
+                  onClick={() => onForget?.(openError.path)}
+                >
+                  Forget this vault
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>
