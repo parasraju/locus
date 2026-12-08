@@ -261,7 +261,6 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
     });
 
     await page.goto(url);
-    await page.getByRole("button", { name: root, exact: true }).click();
     await page.locator(".cm-content").waitFor();
     assert.match(await page.locator(".cm-content").innerText(), /Welcome/);
 
@@ -296,7 +295,7 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
     });
 
     await page.keyboard.type(" FASTMARK");
-    await page.locator("button.flex-1", { hasText: "Other.md" }).click();
+    await page.locator("button.flex-1", { hasText: "Other" }).click();
     await waitFor("FASTMARK saved on the note that was left", async () => {
       const text = await fsp.readFile(path.join(root, "Welcome.md"), "utf8");
       return text.includes("FASTMARK") ? text : "";
@@ -309,7 +308,7 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
       return text.includes("The other note") && !text.includes("FASTMARK") ? text : "";
     });
 
-    await page.locator("button.flex-1", { hasText: "Welcome.md" }).click();
+    await page.locator("button.flex-1", { hasText: "Welcome" }).click();
     await waitFor("welcome editor", async () => {
       const text = await page.locator(".cm-content").innerText();
       return text.includes("ENDMARK") ? text : "";
@@ -407,7 +406,7 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
       return text.includes("The other note") ? text : "";
     });
 
-    await page.locator("button.flex-1", { hasText: "Welcome.md" }).click();
+    await page.locator("button.flex-1", { hasText: "Welcome" }).click();
     await cycleTo("Reading");
     const missing = page.locator("a.locus-wikilink-missing", { hasText: "Missing" });
     await missing.waitFor();
@@ -483,7 +482,7 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await waitFor("created note", async () => existsSync(path.join(root, "Created.md")));
     assert.match(await fsp.readFile(path.join(root, "Created.md"), "utf8"), /# Created/);
-    await waitFor("created tab", async () => (await page.locator("div.group.h-9", { hasText: "Created.md" }).count()) === 1);
+    await waitFor("created tab", async () => (await page.locator("div.group.h-9", { hasText: "Created" }).count()) === 1);
 
     const today = await page.evaluate(() => {
       const date = new Date();
@@ -495,13 +494,13 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
     await page.keyboard.press("Control+KeyJ");
     await waitFor("daily note", async () => existsSync(path.join(root, `${today}.md`)));
     assert.match(await fsp.readFile(path.join(root, `${today}.md`), "utf8"), new RegExp(`# ${today}`));
-    await waitFor("daily tab", async () => (await tab(`${today}.md`).count()) === 1);
+    await waitFor("daily tab", async () => (await tab(today).count()) === 1);
     assert.equal(await page.locator("div.group.h-9").count(), tabsBefore + 1);
     await page.keyboard.press("Control+KeyW");
-    await waitFor("daily tab closed", async () => (await tab(`${today}.md`).count()) === 0);
+    await waitFor("daily tab closed", async () => (await tab(today).count()) === 0);
     assert.equal(await page.locator("div.group.h-9").count(), tabsBefore);
     assert.equal(existsSync(path.join(root, `${today}.md`)), true);
-    assert.equal(await tab("Created.md").count(), 1);
+    assert.equal(await tab("Created").count(), 1);
 
     assert.equal(await page.locator("aside").count(), 1);
     await page.keyboard.press("Control+Shift+KeyS");
@@ -571,11 +570,11 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
 
     const themesBefore = themeSets.length;
     const themeWas = themeSets[themeSets.length - 1];
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: new RegExp(path.basename(root)) }).click();
     await page.getByRole("button", { name: /theme$/ }).click();
     assert.equal(themeSets.length, themesBefore + 1);
     assert.notEqual(themeSets[themeSets.length - 1], themeWas);
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.getByRole("button", { name: new RegExp(path.basename(root)) }).click();
     await page.getByRole("button", { name: "Close vault", exact: true }).click();
     await page.getByRole("button", { name: "Open folder as vault" }).waitFor();
 
