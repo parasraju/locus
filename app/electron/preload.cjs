@@ -36,6 +36,7 @@ const locus = {
   },
   export: {
     html: (payload) => ipcRenderer.invoke("export:html", payload),
+    pdf: (payload) => ipcRenderer.invoke("export:pdf", payload),
   },
   on: {
     fsChanged: (cb) => {

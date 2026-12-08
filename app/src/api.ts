@@ -32,6 +32,7 @@ interface LocusApi {
   };
   export: {
     html: (payload: { html: string; defaultName: string }) => Promise<{ written: boolean; filePath?: string }>;
+    pdf: (payload: { html: string; defaultName: string }) => Promise<{ written: boolean; filePath?: string }>;
   };
   on: {
     fsChanged: (cb: () => void) => () => void;

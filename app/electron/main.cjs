@@ -16,7 +16,7 @@ const chokidar = require("chokidar");
 const { listTrash, moveToTrash, parseTrashRel, restoreFromTrash } = require("./trash.cjs");
 const { titleOf } = require("./noteTitle.cjs");
 const { applySavedHeadings } = require("./headingLinks.cjs");
-const { exportDefaultName, writeChosenFile } = require("./exportFile.cjs");
+const { exportDefaultName, writeChosenFile, writePdfFile } = require("./exportFile.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -383,6 +383,22 @@ async function searchNotes(query, opts = {}) {
 // ---------------------------------------------------------------------------
 // IPC gateway (PRD §16.1 SS-02/SS-17/SS-18/SS-19)
 // ---------------------------------------------------------------------------
+async function printHtmlToPdf(html) {
+  const tmp = path.join(app.getPath("temp"), `locus-export-${process.pid}-${Date.now()}.html`);
+  const win = new BrowserWindow({
+    show: false,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  try {
+    await fsp.writeFile(tmp, html, "utf8");
+    await win.loadFile(tmp);
+    return await win.webContents.printToPDF({ printBackground: true });
+  } finally {
+    if (!win.isDestroyed()) win.destroy();
+    await fsp.unlink(tmp).catch(() => {});
+  }
+}
+
 function registerIpc() {
   ipcMain.handle("settings:get", async (_e, key, fallback) =>
     getSetting(assertString(key, "key"), fallback),
@@ -548,6 +564,19 @@ function registerIpc() {
       defaultPath: defaultName,
       contents: html,
       filters: [{ name: "HTML", extensions: ["html"] }],
+    });
+  });
+
+  ipcMain.handle("export:pdf", async (_e, payload) => {
+    const body = payload && typeof payload === "object" ? payload : {};
+    const html = assertString(body.html, "html");
+    const defaultName = exportDefaultName(body.defaultName, "note.pdf");
+    return writePdfFile({
+      showSaveDialog: (opts) => dialog.showSaveDialog(opts),
+      printHtml: printHtmlToPdf,
+      writeFile: (filePath, data) => fsp.writeFile(filePath, data),
+      defaultPath: defaultName,
+      html,
     });
   });
 

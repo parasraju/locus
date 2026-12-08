@@ -655,7 +655,7 @@ export default function App() {
     handleChange(rel, next);
   }
 
-  async function exportNoteHtml() {
+  async function exportNote(kind: "html" | "pdf") {
     const rel = activeRelRef.current;
     if (!rel) {
       toast("Open a note to export");
@@ -669,8 +669,11 @@ export default function App() {
         css: noteExportCss,
         renderDiagram: renderMermaidSvg,
       });
-      const result = await api().export.html({ html, defaultName: `${title}.html` });
-      if (result.written) toast("Exported HTML");
+      const result =
+        kind === "html"
+          ? await api().export.html({ html, defaultName: `${title}.html` })
+          : await api().export.pdf({ html, defaultName: `${title}.pdf` });
+      if (result.written) toast(kind === "html" ? "Exported HTML" : "Exported PDF");
     } catch (error) {
       toast(String((error as Error).message ?? error), "error");
     }
@@ -845,7 +848,8 @@ export default function App() {
         },
       },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
-      { id: "export-html", title: "Export note to HTML", category: "File", run: () => void exportNoteHtml() },
+      { id: "export-html", title: "Export note to HTML", category: "File", run: () => void exportNote("html") },
+      { id: "export-pdf", title: "Export note to PDF", category: "File", run: () => void exportNote("pdf") },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
       { id: "toggle-panel", title: "Toggle panel", category: "View", hint: "Ctrl+Shift+E", run: () => setShowRight((s) => !s) },
