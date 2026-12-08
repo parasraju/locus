@@ -15,6 +15,7 @@ const fsp = require("node:fs/promises");
 const chokidar = require("chokidar");
 const { listTrash, moveToTrash, parseTrashRel, restoreFromTrash } = require("./trash.cjs");
 const { titleOf } = require("./noteTitle.cjs");
+const { applySavedHeadings } = require("./headingLinks.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -464,7 +465,20 @@ function registerIpc() {
   ipcMain.handle("fs:read", async (_e, relPath) => readNote(assertRelPath(relPath)));
 
   ipcMain.handle("fs:write", async (_e, relPath, content) => {
-    await writeFileAtomic(assertRelPath(relPath), String(content ?? ""));
+    const rp = assertRelPath(relPath);
+    const previous = await readNote(rp);
+    const next = String(content ?? "");
+    await writeFileAtomic(rp, next);
+    if (typeof previous === "string") {
+      await applySavedHeadings({
+        relPath: rp,
+        previous,
+        next,
+        entries: cachedEntries,
+        readNote,
+        writeNote: writeFileAtomic,
+      });
+    }
     return true;
   });
 
