@@ -9,6 +9,7 @@ interface LocusApi {
     recent: () => Promise<string[]>;
     pickFolder: () => Promise<string | null>;
     create: (parent: string, name: string) => Promise<string>;
+    seedSample: (folder: string) => Promise<string>;
     open: (path: string) => Promise<{ path: string; count: number }>;
     close: () => Promise<boolean>;
     removeRecent: (path: string) => Promise<boolean>;

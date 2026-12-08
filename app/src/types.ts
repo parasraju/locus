@@ -42,6 +42,7 @@ export interface Settings {
   seenChangelogVersion?: string;
   editorFontSize?: number;
   lineWidth?: LineWidth;
+  hasOpenedVault?: boolean;
 }
 
 export type EditorMode = "source" | "split" | "reading";

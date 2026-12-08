@@ -90,6 +90,7 @@ export default function App() {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [vaultError, setVaultError] = useState<{ path: string; message: string; kind: VaultFailureKind } | null>(null);
+  const [firstRun, setFirstRun] = useState(false);
   const [prompt, setPrompt] = useState<PromptRequest | null>(null);
   const [choice, setChoice] = useState<ChoiceRequest | null>(null);
   const [dailyConfig, setDailyConfig] = useState<DailyNoteConfig>({
@@ -169,7 +170,14 @@ export default function App() {
       setLineWidth(lineWidthValue(await api().settings.get("lineWidth", LINE_WIDTH_DEFAULT)));
       const favs = (await api().settings.get("favorites", [])) as string[];
       setFavorites(favs);
+      const seen = Boolean(await api().settings.get("hasOpenedVault", false));
+      const recents = await api().vault.recent();
+      const recentList = Array.isArray(recents) ? recents.filter((item): item is string => typeof item === "string") : [];
+      const returning = seen || recentList.length > 0;
+      setFirstRun(!returning);
       setReady(true);
+      const lastVault = recentList[0];
+      if (returning && lastVault) await openVault(lastVault);
     })();
   }, []);
 
@@ -277,6 +285,8 @@ export default function App() {
     try {
       setVaultError(null);
       const res = await api().vault.open(path);
+      setFirstRun(false);
+      if (hasApi) void api().settings.set("hasOpenedVault", true);
       const openedAt = monotonicNow();
       vaultOpenRef.current = true;
       setVault(res.path);
@@ -1171,6 +1181,7 @@ export default function App() {
         <VaultGate
           onOpenVault={openVault}
           openError={vaultError}
+          firstRun={firstRun}
           onForget={(path) => {
             void api().vault.removeRecent(path);
             setVaultError((current) => (current?.path === path ? null : current));

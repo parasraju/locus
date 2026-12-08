@@ -12,6 +12,7 @@ const locus = {
     recent: () => ipcRenderer.invoke("vault:recent"),
     pickFolder: () => ipcRenderer.invoke("vault:pickFolder"),
     create: (parent, name) => ipcRenderer.invoke("vault:create", parent, name),
+    seedSample: (folder) => ipcRenderer.invoke("vault:seedSample", folder),
     open: (path) => ipcRenderer.invoke("vault:open", path),
     close: () => ipcRenderer.invoke("vault:close"),
     removeRecent: (path) => ipcRenderer.invoke("vault:removeRecent", path),

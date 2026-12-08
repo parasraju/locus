@@ -14,6 +14,7 @@ const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const chokidar = require("chokidar");
 const { vaultErrorMessage } = require("./vaultError.cjs");
+const { writeSampleVault } = require("./sampleVault.cjs");
 const { listTrash, moveToTrash, parseTrashRel, restoreFromTrash } = require("./trash.cjs");
 const { titleOf } = require("./noteTitle.cjs");
 const { applySavedHeadings } = require("./headingLinks.cjs");
@@ -550,6 +551,18 @@ function registerIpc() {
   ipcMain.handle("vault:pickFolder", async () => {
     const r = await dialog.showOpenDialog({ properties: ["openDirectory", "createDirectory"] });
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+  });
+
+  ipcMain.handle("vault:seedSample", async (_e, folder) => {
+    try {
+      const dir = path.resolve(assertString(folder, "folder"));
+      const stat = await fsp.stat(dir);
+      if (!stat.isDirectory()) throw new Error("Not a folder");
+      await writeSampleVault(dir);
+      return dir;
+    } catch (err) {
+      throw new Error(vaultErrorMessage(err));
+    }
   });
 
   ipcMain.handle("vault:create", async (_e, parentPath, name) => {

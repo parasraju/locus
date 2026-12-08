@@ -8,9 +8,10 @@ interface VaultGateProps {
   onOpenVault: (path: string) => void;
   openError?: { path: string; message: string; kind: VaultFailureKind } | null;
   onForget?: (path: string) => void;
+  firstRun?: boolean;
 }
 
-export function VaultGate({ onOpenVault, openError, onForget }: VaultGateProps) {
+export function VaultGate({ onOpenVault, openError, onForget, firstRun = false }: VaultGateProps) {
   const [recents, setRecents] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,9 +53,63 @@ export function VaultGate({ onOpenVault, openError, onForget }: VaultGateProps) 
     }
   }
 
+  async function startSample() {
+    setBusy("sample");
+    setError(null);
+    try {
+      const folder = await api().vault.pickFolder();
+      if (!folder) return;
+      await api().vault.seedSample(folder);
+      onOpenVault(folder);
+    } catch (e) {
+      setError(vaultErrorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function removeRecent(p: string) {
     await api().vault.removeRecent(p);
     setRecents((r) => r.filter((x) => x !== p));
+  }
+
+  if (firstRun) {
+    return (
+      <div className="locus-anim-fade flex h-full items-center justify-center bg-locus-bg px-6">
+        <div className="locus-anim-rise w-full max-w-md">
+          <div className="flex flex-col items-center text-center">
+            <img src={icon} alt="Locus" className="h-14 w-14 rounded-locus-xl border border-locus-border" draggable={false} />
+            <h1 className="mt-5 text-[28px] font-semibold tracking-tight text-locus-ink">Welcome to Locus</h1>
+            <p className="mt-2 max-w-sm text-locus-body text-locus-ink-muted">
+              A quiet place for Markdown notes that stay in a folder on this computer. Open one you already have, or start from a few sample notes.
+            </p>
+          </div>
+          <div className="mt-8 flex flex-col gap-2">
+            <button
+              className="flex h-12 items-center justify-center gap-2 rounded-locus-md bg-locus-accent text-locus-input font-semibold text-locus-on-accent transition-colors duration-150 hover:bg-locus-accent-hover disabled:opacity-50"
+              onClick={openFolder}
+              disabled={busy !== null}
+            >
+              <FolderOpen size={17} />
+              {busy === "pick" ? "Opening…" : "Open an existing folder"}
+            </button>
+            <button
+              className="flex h-12 items-center justify-center gap-2 rounded-locus-md border border-locus-border bg-locus-surface text-locus-input font-semibold text-locus-ink transition-colors hover:bg-locus-surface-hover disabled:opacity-50"
+              onClick={startSample}
+              disabled={busy !== null}
+            >
+              <FolderPlus size={17} />
+              {busy === "sample" ? "Creating…" : "Start with sample notes"}
+            </button>
+          </div>
+          {(error || openError) && (
+            <div role="alert" className="mt-4 rounded-locus-md border border-locus-danger/40 bg-locus-danger/10 p-2 text-locus-ui text-locus-danger">
+              <p>{openError?.message ?? error}</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
 
   return (
