@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DAILY_TEMPLATE_MISSING,
+  adjacentDailyDay,
   dailyNoteRelPath,
   normalizeDailyConfig,
   parseDailyNoteDate,
@@ -67,6 +68,48 @@ test("opening the same daily note again does not rewrite it", () => {
   assert.equal(again.create, false);
   assert.equal(again.body, null);
   assert.equal(again.relPath, "2026-12-08.md");
+});
+
+test("previous and next move one day and do not overwrite an existing note", () => {
+  const config = normalizeDailyConfig({ folder: "Journal" });
+  const today = new Date(2026, 11, 8, 15, 0);
+  const todayRel = dailyNoteRelPath(config, today);
+
+  const yesterday = adjacentDailyDay(config, todayRel, today, -1);
+  const created = planDailyNote({
+    config,
+    day: yesterday,
+    clock: today,
+    exists: false,
+    template: "# {{date}}\n",
+  });
+  assert.equal(created.relPath, "Journal/2026-12-07.md");
+  assert.equal(created.body, "# 2026-12-07\n");
+  assert.equal(created.create, true);
+
+  const back = adjacentDailyDay(config, created.relPath, today, 1);
+  const existing = planDailyNote({
+    config,
+    day: back,
+    clock: today,
+    exists: true,
+    template: "# replaced\n",
+  });
+  assert.equal(existing.relPath, todayRel);
+  assert.equal(existing.create, false);
+  assert.equal(existing.body, null);
+
+  const tomorrow = adjacentDailyDay(config, existing.relPath, today, 1);
+  const nextFile = planDailyNote({
+    config,
+    day: tomorrow,
+    clock: today,
+    exists: false,
+    template: "# {{date}}\n",
+  });
+  assert.equal(nextFile.relPath, "Journal/2026-12-09.md");
+  assert.equal(nextFile.create, true);
+  assert.equal(nextFile.body, "# 2026-12-09\n");
 });
 
 test("a missing daily template falls back to a heading", () => {

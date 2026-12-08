@@ -57,6 +57,16 @@ export function dailyNoteRelPath(config: DailyNoteConfig, day: Date): string {
   return config.folder ? `${config.folder}/${name}` : name;
 }
 
+export function adjacentDailyDay(
+  config: DailyNoteConfig,
+  activeRel: string | null,
+  today: Date,
+  delta: number,
+): Date {
+  const anchor = activeRel ? parseDailyNoteDate(config, activeRel) : null;
+  return shiftDays(anchor ?? today, delta);
+}
+
 export function shiftDays(day: Date, delta: number): Date {
   const next = new Date(day.getFullYear(), day.getMonth(), day.getDate());
   next.setDate(next.getDate() + delta);

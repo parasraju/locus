@@ -7,6 +7,7 @@ import {
   DEFAULT_DAILY_FOLDER,
   DEFAULT_DAILY_PATTERN,
   DEFAULT_DAILY_TEMPLATE,
+  adjacentDailyDay,
   dailyNoteRelPath,
   normalizeDailyConfig,
   planDailyNote,
@@ -438,6 +439,13 @@ export default function App() {
     await openDailyOn(new Date());
   }
 
+  async function openAdjacentDaily(delta: number) {
+    if (!vaultOpenRef.current) return;
+    const config = await loadDailyConfig();
+    const day = adjacentDailyDay(config, activeRelRef.current, new Date(), delta);
+    await openDailyOn(day, config);
+  }
+
   async function openDailySettings() {
     if (!vaultOpenRef.current) return;
     await loadDailyConfig();
@@ -676,6 +684,22 @@ export default function App() {
           void actionsRef.current.openDailySettings();
         },
       },
+      {
+        id: "daily-previous",
+        title: "Open previous daily note",
+        category: "File",
+        run: () => {
+          void actionsRef.current.openPreviousDaily();
+        },
+      },
+      {
+        id: "daily-next",
+        title: "Open next daily note",
+        category: "File",
+        run: () => {
+          void actionsRef.current.openNextDaily();
+        },
+      },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
@@ -697,6 +721,12 @@ export default function App() {
     insertTemplate,
     newNoteFromTemplate,
     openDailySettings,
+    openPreviousDaily: () => {
+      void openAdjacentDaily(-1);
+    },
+    openNextDaily: () => {
+      void openAdjacentDaily(1);
+    },
   });
   actionsRef.current = {
     cycleMode,
@@ -708,6 +738,12 @@ export default function App() {
     insertTemplate,
     newNoteFromTemplate,
     openDailySettings,
+    openPreviousDaily: () => {
+      void openAdjacentDaily(-1);
+    },
+    openNextDaily: () => {
+      void openAdjacentDaily(1);
+    },
   };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the
