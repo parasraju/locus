@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   TEMPLATES_MISSING,
   listTemplates,
+  noteAlreadyExists,
+  noteRelFromName,
   noteTitleFromRel,
   renderTemplate,
   templatesFolderExists,
@@ -22,6 +24,15 @@ test("a missing Templates folder is reported with setup guidance", () => {
   assert.equal(templatesFolderExists([{ relPath: "Notes.md", isDir: false }]), false);
   assert.match(TEMPLATES_MISSING, /Templates/);
   assert.match(TEMPLATES_MISSING, /Markdown/);
+});
+
+test("a new note from a template keeps the name and stays inside the vault", () => {
+  assert.equal(noteRelFromName("Standup"), "Standup.md");
+  assert.equal(noteRelFromName("Meetings/Standup.md"), "Meetings/Standup.md");
+  assert.equal(noteAlreadyExists([{ relPath: "Standup.md" }], "Standup.md"), true);
+  assert.equal(noteAlreadyExists([{ relPath: "Standup.md" }], "Other.md"), false);
+  assert.throws(() => noteRelFromName("../secret"), /Invalid name/);
+  assert.throws(() => noteRelFromName("a/../b"), /Invalid name/);
 });
 
 test("template choices are the markdown files inside Templates", () => {

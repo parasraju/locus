@@ -62,3 +62,15 @@ export function noteTitleFromRel(relPath: string): string {
   const base = relPath.split("/").pop() ?? relPath;
   return base.replace(/\.md$/i, "");
 }
+
+export function noteRelFromName(name: string): string {
+  const cleaned = name.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  if (!cleaned || cleaned.split("/").some((part) => part === "" || part === "." || part === "..")) {
+    throw new Error("Invalid name");
+  }
+  return cleaned.toLowerCase().endsWith(".md") ? cleaned : `${cleaned}.md`;
+}
+
+export function noteAlreadyExists(entries: readonly { relPath: string }[], relPath: string): boolean {
+  return entries.some((entry) => entry.relPath === relPath);
+}

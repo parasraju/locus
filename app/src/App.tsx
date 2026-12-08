@@ -6,6 +6,8 @@ import { applyTaskToggle, todayIso } from "./lib/format";
 import {
   TEMPLATES_MISSING,
   listTemplates,
+  noteAlreadyExists,
+  noteRelFromName,
   noteTitleFromRel,
   renderTemplate,
   templatesFolderExists,
@@ -511,6 +513,64 @@ export default function App() {
     }
   }
 
+  async function createNoteFromTemplate(templateRel: string, name: string) {
+    let rel: string;
+    try {
+      rel = noteRelFromName(name);
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+      return;
+    }
+    if (noteAlreadyExists(filesRef.current, rel)) {
+      toast(`A note already exists at ${rel}`, "error");
+      return;
+    }
+    try {
+      const source = await api().fs.read(templateRel);
+      if (source == null) {
+        toast("Could not read that template.", "error");
+        return;
+      }
+      const title = noteTitleFromRel(rel);
+      await api().fs.createNote(
+        rel,
+        renderTemplate(source, {
+          title,
+          now: new Date(),
+        }),
+      );
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+      return;
+    }
+    await refreshFiles();
+    await openNote(rel);
+  }
+
+  function newNoteFromTemplate() {
+    if (!vaultOpenRef.current) return;
+    const entries = filesRef.current;
+    if (!templatesFolderExists(entries)) {
+      toast(TEMPLATES_MISSING, "error");
+      return;
+    }
+    setChoice({
+      title: "New note from template",
+      items: listTemplates(entries),
+      empty: "No Markdown files in Templates yet.",
+      onSubmit: (id) => {
+        setPrompt({
+          title: "New note from template",
+          placeholder: "Note name",
+          initial: "Untitled",
+          onSubmit: (name) => {
+            void createNoteFromTemplate(id, name);
+          },
+        });
+      },
+    });
+  }
+
   function insertTemplate() {
     if (!vaultOpenRef.current) return;
     const entries = filesRef.current;
@@ -553,6 +613,12 @@ export default function App() {
         category: "File",
         run: () => actionsRef.current.insertTemplate(),
       },
+      {
+        id: "new-from-template",
+        title: "New note from template",
+        category: "File",
+        run: () => actionsRef.current.newNoteFromTemplate(),
+      },
       { id: "daily", title: "Open daily note", category: "File", hint: "Ctrl+J", run: () => openDaily() },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
@@ -573,6 +639,7 @@ export default function App() {
     closeTab,
     openVaultSearch,
     insertTemplate,
+    newNoteFromTemplate,
   });
   actionsRef.current = {
     cycleMode,
@@ -582,6 +649,7 @@ export default function App() {
     closeTab,
     openVaultSearch,
     insertTemplate,
+    newNoteFromTemplate,
   };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the
