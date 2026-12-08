@@ -7,6 +7,7 @@ import {
   applyEditorTypography,
   clampEditorFontSize,
   readingFontSize,
+  chooseVaultFolder,
   settingsCommand,
   stepFontSize,
   stepTheme,
@@ -84,10 +85,35 @@ test("arrow keys change the focused theme or font size, and Escape closes", () =
   );
 });
 
+test("cancelling the folder picker leaves the open vault alone", async () => {
+  const opened: string[] = [];
+  const result = await chooseVaultFolder({
+    pickFolder: async () => null,
+    openVault: async (path) => {
+      opened.push(path);
+    },
+  });
+  assert.equal(result, "cancelled");
+  assert.deepEqual(opened, []);
+});
+
+test("a chosen folder opens and becomes the vault path", async () => {
+  const opened: string[] = [];
+  const result = await chooseVaultFolder({
+    pickFolder: async () => "/notes/garden",
+    openVault: async (path) => {
+      opened.push(path);
+    },
+  });
+  assert.equal(result, "opened");
+  assert.deepEqual(opened, ["/notes/garden"]);
+  assert.equal(SETTING_ROWS.find((row) => row.id === "vault-path")?.label, "Vault folder");
+});
+
 test("settings offers theme and font size, with the system theme description", () => {
   assert.deepEqual(
     SETTING_ROWS.map((row) => row.label),
-    ["Theme", "Font size"],
+    ["Theme", "Font size", "Vault folder"],
   );
   const theme = SETTING_ROWS.find((row) => row.id === "theme")?.description ?? "";
   const font = SETTING_ROWS.find((row) => row.id === "font-size")?.description ?? "";

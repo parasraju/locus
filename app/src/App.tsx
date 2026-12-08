@@ -29,7 +29,7 @@ import { exportStyles, noteExportDocument, renderMermaidSvg } from "./lib/export
 
 const noteExportCss = exportStyles(katexCss);
 import type { ToolbarFormat } from "./lib/formatActions";
-import { applyEditorTypography, clampEditorFontSize, FONT_SIZE_DEFAULT, themeValue } from "./lib/settings";
+import { applyEditorTypography, chooseVaultFolder, clampEditorFontSize, FONT_SIZE_DEFAULT, themeValue } from "./lib/settings";
 import { VaultGate } from "./components/VaultGate";
 import { SettingsView } from "./components/SettingsView";
 import { Explorer } from "./components/Explorer";
@@ -461,6 +461,13 @@ export default function App() {
   function toggleTheme() {
     const next: Theme = theme === "dark" ? "light" : theme === "light" ? "system" : "dark";
     changeTheme(next);
+  }
+
+  async function changeVaultFolder() {
+    await chooseVaultFolder({
+      pickFolder: () => api().vault.pickFolder(),
+      openVault: (path) => openVault(path),
+    });
   }
 
   function openSettings() {
@@ -1321,9 +1328,13 @@ export default function App() {
         open={settingsOpen}
         theme={theme}
         fontSize={fontSize}
+        vaultPath={vault}
         focusTick={settingsFocusTick}
         onTheme={changeTheme}
         onFontSize={changeFontSize}
+        onChangeVault={() => {
+          void changeVaultFolder();
+        }}
         onClose={closeSettings}
       />
 

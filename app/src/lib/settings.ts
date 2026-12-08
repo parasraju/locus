@@ -35,6 +35,13 @@ export const SETTING_ROWS = [
     description:
       "12 to 20 px, default 16. The size applies to the editor and the reading view, which stays 2 px larger.",
   },
+  {
+    id: "vault-path",
+    category: "files",
+    block: "Vault",
+    label: "Vault folder",
+    description: "The folder Locus has open. Choose a different folder to open it.",
+  },
 ] as const satisfies readonly SettingRow[];
 
 export type SettingId = (typeof SETTING_ROWS)[number]["id"];
@@ -76,6 +83,16 @@ export function stepTheme(theme: Theme, direction: -1 | 1): Theme {
 
 export function stepFontSize(size: number, direction: -1 | 1): number {
   return clampEditorFontSize(clampEditorFontSize(size) + direction);
+}
+
+export async function chooseVaultFolder(input: {
+  pickFolder: () => Promise<string | null>;
+  openVault: (path: string) => Promise<void>;
+}): Promise<"cancelled" | "opened"> {
+  const folder = await input.pickFolder();
+  if (!folder) return "cancelled";
+  await input.openVault(folder);
+  return "opened";
 }
 
 export function applyEditorTypography(root: HTMLElement, fontSize: number): void {

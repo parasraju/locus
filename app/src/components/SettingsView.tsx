@@ -16,9 +16,11 @@ interface SettingsViewProps {
   open: boolean;
   theme: Theme;
   fontSize: number;
+  vaultPath: string | null;
   focusTick: number;
   onTheme: (theme: Theme) => void;
   onFontSize: (fontSize: number) => void;
+  onChangeVault: () => void;
   onClose: () => void;
 }
 
@@ -145,8 +147,10 @@ export function SettingsView(props: SettingsViewProps) {
                         id={row.id}
                         theme={props.theme}
                         fontSize={props.fontSize}
+                        vaultPath={props.vaultPath}
                         onTheme={props.onTheme}
                         onFontSize={props.onFontSize}
+                        onChangeVault={props.onChangeVault}
                         onFocus={setFocus}
                       />
                     </div>
@@ -165,8 +169,10 @@ function SettingControl(props: {
   id: SettingId;
   theme: Theme;
   fontSize: number;
+  vaultPath: string | null;
   onTheme: (theme: Theme) => void;
   onFontSize: (fontSize: number) => void;
+  onChangeVault: () => void;
   onFocus: (focus: SettingsFocus) => void;
 }) {
   switch (props.id) {
@@ -222,6 +228,21 @@ function SettingControl(props: {
             onFocus={() => props.onFocus("font")}
           >
             Larger
+          </button>
+        </div>
+      );
+    case "vault-path":
+      return (
+        <div className="flex min-w-0 flex-col items-start gap-2">
+          <p className="max-w-full truncate font-mono text-locus-meta text-locus-ink-secondary" title={props.vaultPath ?? undefined}>
+            {props.vaultPath ?? "No vault open"}
+          </p>
+          <button
+            type="button"
+            className="rounded-locus-md border border-locus-border px-3 py-1 text-locus-ui text-locus-ink-secondary hover:bg-locus-surface-hover hover:text-locus-ink"
+            onClick={props.onChangeVault}
+          >
+            Change folder
           </button>
         </div>
       );
