@@ -9,6 +9,8 @@ import {
   readingFontSize,
   chooseVaultFolder,
   lineWidthMeasure,
+  resetSetting,
+  settingShowsReset,
   settingsCommand,
   stepFontSize,
   stepTheme,
@@ -84,6 +86,19 @@ test("arrow keys change the focused theme or font size, and Escape closes", () =
     settingsCommand({ ...base, key: "ArrowDown", focus: "category", category: "appearance" }),
     { type: "category", category: "editor" },
   );
+});
+
+test("reset appears only off the default and restores that default", () => {
+  const base = { theme: "dark" as const, fontSize: 16, lineWidth: "default" as const };
+  assert.equal(settingShowsReset("theme", base), false);
+  assert.equal(settingShowsReset("theme", { ...base, theme: "light" }), true);
+  assert.equal(resetSetting("theme", { ...base, theme: "light" }).theme, "dark");
+  assert.equal(settingShowsReset("font-size", { ...base, fontSize: 16 }), false);
+  assert.equal(settingShowsReset("font-size", { ...base, fontSize: 18 }), true);
+  assert.equal(resetSetting("font-size", { ...base, fontSize: 18 }).fontSize, 16);
+  assert.equal(settingShowsReset("line-width", { ...base, lineWidth: "wide" }), true);
+  assert.equal(resetSetting("line-width", { ...base, lineWidth: "wide" }).lineWidth, "default");
+  assert.equal(settingShowsReset("vault-path", base), false);
 });
 
 test("line width default matches today's column, and narrow and wide change it", () => {

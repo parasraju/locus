@@ -95,6 +95,46 @@ export function stepTheme(theme: Theme, direction: -1 | 1): Theme {
   return THEME_ORDER[next];
 }
 
+export interface SettingValues {
+  theme: Theme;
+  fontSize: number;
+  lineWidth: LineWidth;
+}
+
+export function settingShowsReset(id: SettingId, values: SettingValues): boolean {
+  switch (id) {
+    case "theme":
+      return values.theme !== THEME_DEFAULT;
+    case "font-size":
+      return values.fontSize !== FONT_SIZE_DEFAULT;
+    case "line-width":
+      return values.lineWidth !== LINE_WIDTH_DEFAULT;
+    case "vault-path":
+      return false;
+    default: {
+      const exhaustive: never = id;
+      return exhaustive;
+    }
+  }
+}
+
+export function resetSetting(id: SettingId, values: SettingValues): SettingValues {
+  switch (id) {
+    case "theme":
+      return { ...values, theme: THEME_DEFAULT };
+    case "font-size":
+      return { ...values, fontSize: FONT_SIZE_DEFAULT };
+    case "line-width":
+      return { ...values, lineWidth: LINE_WIDTH_DEFAULT };
+    case "vault-path":
+      return values;
+    default: {
+      const exhaustive: never = id;
+      return exhaustive;
+    }
+  }
+}
+
 export function stepFontSize(size: number, direction: -1 | 1): number {
   return clampEditorFontSize(clampEditorFontSize(size) + direction);
 }
