@@ -6,6 +6,7 @@ import { visibleRelPathsForTag, type TagNode } from "../lib/tags";
 import { folderRevealPaths } from "../lib/wikilinkOpen";
 import { TagTree } from "./TagTree";
 import { explorerRowLabel, formatBytes } from "../lib/format";
+import { currentModPlatform, shortcutLabel } from "../lib/modKey";
 import icon from "../assets/icon.png";
 import {
   Search,
@@ -112,6 +113,7 @@ interface ExplorerProps {
 }
 
 export function Explorer(props: ExplorerProps) {
+  const newNoteLabel = `New note (${shortcutLabel("Mod+N", currentModPlatform())})`;
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set([""]));
   const [filter, setFilter] = useState("");
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -199,6 +201,7 @@ export function Explorer(props: ExplorerProps) {
             className="flex h-5 w-4 items-center justify-center text-locus-ink-muted"
             onClick={() => toggleExpand(node.relPath)}
             aria-label={isOpen ? "Collapse" : "Expand"}
+            title={isOpen ? "Collapse" : "Expand"}
           >
             {node.isDir ? (
               isOpen ? (
@@ -252,6 +255,7 @@ export function Explorer(props: ExplorerProps) {
             className={`invisible shrink-0 text-locus-ink-muted group-hover:visible group-focus-within:visible ${isFav ? "!visible text-locus-warning" : ""}`}
             onClick={() => props.onToggleFavorite(node.relPath)}
             title={isFav ? "Remove favorite" : "Favorite"}
+            aria-label={isFav ? "Remove favorite" : "Favorite"}
           >
             <Star size={13} fill={isFav ? "currentColor" : "none"} />
           </button>
@@ -262,7 +266,7 @@ export function Explorer(props: ExplorerProps) {
               e.stopPropagation();
               setMenuFor(menuFor === node.relPath ? null : node.relPath);
             }}
-            title="Actions"
+            title="Note actions"
           >
             <Plus size={13} className="rotate-45" />
           </button>
@@ -332,6 +336,7 @@ export function Explorer(props: ExplorerProps) {
           <input
             className="h-8 w-full rounded-locus-md border border-locus-border bg-locus-surface pl-8 pr-7 text-locus-ui text-locus-ink placeholder:text-locus-ink-muted"
             placeholder="Filter files…"
+            aria-label="Filter files"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
@@ -340,6 +345,7 @@ export function Explorer(props: ExplorerProps) {
               className="absolute right-2 top-1/2 -translate-y-1/2 text-locus-ink-muted hover:text-locus-ink"
               onClick={() => setFilter("")}
               title="Clear filter"
+              aria-label="Clear filter"
             >
               <Plus size={13} className="rotate-45" />
             </button>
@@ -349,7 +355,8 @@ export function Explorer(props: ExplorerProps) {
           <button
             className="flex h-8 items-center justify-center gap-2 rounded-locus-md border border-locus-border bg-locus-surface text-locus-meta font-medium text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
             onClick={() => props.onNewNote("")}
-            title="New note (Ctrl+N)"
+            title={newNoteLabel}
+            aria-label={newNoteLabel}
           >
             <FilePlus2 size={13} /> Note
           </button>
@@ -357,6 +364,7 @@ export function Explorer(props: ExplorerProps) {
             className="flex h-8 items-center justify-center gap-2 rounded-locus-md border border-locus-border bg-locus-surface text-locus-meta font-medium text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
             onClick={() => props.onNewFolder("")}
             title="New folder"
+            aria-label="New folder"
           >
             <FolderPlus size={13} /> Folder
           </button>

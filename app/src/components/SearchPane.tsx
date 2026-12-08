@@ -105,6 +105,7 @@ export function SearchPane({ focusNonce, onOpenNote, onClose }: SearchPaneProps)
         <button
           type="button"
           aria-label="Close search"
+          title="Close search"
           className="flex h-8 w-8 items-center justify-center rounded-locus-md text-locus-ink-muted hover:bg-locus-surface-hover hover:text-locus-ink"
           onClick={onClose}
         >

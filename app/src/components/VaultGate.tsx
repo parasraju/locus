@@ -141,6 +141,7 @@ export function VaultGate({ onOpenVault }: VaultGateProps) {
                     className="hidden text-locus-ink-muted hover:text-locus-danger group-hover:inline group-focus-within:inline"
                     onClick={() => removeRecent(p)}
                     title="Forget this vault (files are untouched)"
+                    aria-label="Forget this vault (files are untouched)"
                   >
                     <X size={14} />
                   </button>

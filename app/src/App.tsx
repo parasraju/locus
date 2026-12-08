@@ -29,6 +29,7 @@ import { exportStyles, noteExportDocument, renderMermaidSvg } from "./lib/export
 
 const noteExportCss = exportStyles(katexCss);
 import type { ToolbarFormat } from "./lib/formatActions";
+import { currentModPlatform, shortcutLabel } from "./lib/modKey";
 import { applyEditorTypography, chooseVaultFolder, clampEditorFontSize, FONT_SIZE_DEFAULT, LINE_WIDTH_DEFAULT, lineWidthValue, themeValue } from "./lib/settings";
 import { VaultGate } from "./components/VaultGate";
 import { SettingsView } from "./components/SettingsView";
@@ -1233,12 +1234,12 @@ export default function App() {
                     {t.dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-locus-warning" />}
                     <button
                       className="invisible shrink-0 text-locus-ink-muted hover:text-locus-danger group-hover:visible group-focus-within:visible"
-                      aria-label="Close tab"
+                      aria-label={`Close tab (${shortcutLabel("Mod+W", currentModPlatform())})`}
                       onClick={(e) => {
                         e.stopPropagation();
                         closeTab(t.relPath);
                       }}
-                      title="Close tab"
+                      title={`Close tab (${shortcutLabel("Mod+W", currentModPlatform())})`}
                     >
                       <X size={12} />
                     </button>
