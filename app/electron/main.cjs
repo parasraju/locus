@@ -19,6 +19,7 @@ const { applySavedHeadings } = require("./headingLinks.cjs");
 const { exportDefaultName, writeChosenFile, writePdfFile } = require("./exportFile.cjs");
 const { planMarkdownImport, applyMarkdownImport } = require("./importFolder.cjs");
 const { readFirstText } = require("./changelog.cjs");
+const { INDEX_FILE_NAME, openSearchIndex } = require("./ftsIndex.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -112,6 +113,7 @@ let cachedEntries = [];
 let contentCache = new Map();
 let contentCacheOrder = [];
 let pendingImport = null;
+let searchIndex = null;
 
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -185,6 +187,64 @@ async function refreshIndex() {
   contentCacheOrder = [];
 }
 
+function ensureSearchIndex() {
+  if (searchIndex) return searchIndex;
+  if (!app || typeof app.getPath !== "function") return null;
+  let dir;
+  try {
+    dir = app.getPath("userData");
+  } catch {
+    return null;
+  }
+  if (!dir) return null;
+  fs.mkdirSync(dir, { recursive: true });
+  searchIndex = openSearchIndex(path.join(dir, INDEX_FILE_NAME));
+  return searchIndex;
+}
+
+function readVaultBody(relPath) {
+  try {
+    return fs.readFileSync(safeResolve(relPath), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function syncSearchIndex() {
+  const index = ensureSearchIndex();
+  if (!index || !activeVault) return null;
+  return index.sync(activeVault, cachedEntries, readVaultBody);
+}
+
+function touchSearchIndex(relPath, kind) {
+  if (!searchIndex || !activeVault) return;
+  if (kind === "unlinkDir") {
+    searchIndex.remove(relPath, true);
+    return;
+  }
+  if (kind === "unlink") {
+    searchIndex.remove(relPath, false);
+    return;
+  }
+  const entry = cachedEntries.find((item) => item.relPath === relPath);
+  if (!entry || entry.isDir || !entry.name.endsWith(".md")) {
+    searchIndex.remove(relPath, false);
+    return;
+  }
+  const body = readVaultBody(relPath);
+  if (body == null) {
+    searchIndex.remove(relPath, false);
+    return;
+  }
+  searchIndex.upsert({
+    relPath,
+    name: entry.name,
+    mtime: entry.mtime,
+    size: entry.size,
+    body,
+  });
+}
+
 function useVault(root) {
   activeVault = root;
 }
@@ -226,6 +286,7 @@ async function applyIndexEvent(event, absPath) {
       event === "unlinkDir" ||
       cachedEntries.some((entry) => entry.relPath === relPath && entry.isDir);
     removeIndexed(relPath, asDir);
+    touchSearchIndex(relPath, asDir ? "unlinkDir" : "unlink");
     return;
   }
 
@@ -234,6 +295,7 @@ async function applyIndexEvent(event, absPath) {
     stat = await fsp.stat(absPath);
   } catch {
     removeIndexed(relPath, event === "addDir");
+    touchSearchIndex(relPath, event === "addDir" ? "unlinkDir" : "unlink");
     return;
   }
 
@@ -250,6 +312,7 @@ async function applyIndexEvent(event, absPath) {
   if (index >= 0) cachedEntries[index] = next;
   else cachedEntries.push(next);
   if (event === "change" || event === "add") dropCache(relPath);
+  touchSearchIndex(relPath, "upsert");
 }
 
 // LRU content cache helpers
@@ -454,6 +517,7 @@ function registerIpc() {
     const watcherStart = monotonicNow();
     startWatcher();
     const watcherMs = elapsedMs(watcherStart);
+    syncSearchIndex();
     const fileCount = cachedEntries.filter((e) => !e.isDir).length;
     console.info(
       formatVaultOpenTiming({
@@ -530,12 +594,14 @@ function registerIpc() {
       linkCount = await rewriteLinks(oldBase, newBase);
     }
     await refreshIndex();
+    syncSearchIndex();
     return { rewritten: linkCount };
   });
 
   ipcMain.handle("fs:trash", async (_e, relPath) => {
     await trashPath(assertRelPath(relPath));
     await refreshIndex();
+    syncSearchIndex();
     return true;
   });
 
@@ -674,6 +740,10 @@ async function closeVaultInternal() {
   cachedEntries = [];
   contentCache = new Map();
   contentCacheOrder = [];
+  if (searchIndex) {
+    searchIndex.close();
+    searchIndex = null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -804,6 +874,8 @@ module.exports = {
   noteCacheContent,
   readNote,
   refreshIndex,
+  searchNotes,
   startWatcher,
+  syncSearchIndex,
   useVault,
 };

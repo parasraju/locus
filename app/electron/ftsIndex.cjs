@@ -1,0 +1,305 @@
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { titleOf } = require("./noteTitle.cjs");
+
+const INDEX_FILE_NAME = "locus-fts.sqlite";
+const SCHEMA = "1";
+
+function fold(value) {
+  return String(value ?? "").toLowerCase();
+}
+
+function likePrefix(relPath) {
+  return `${String(relPath).replace(/[\\%_]/g, "\\$&")}/%`;
+}
+
+function openDatabase(dbPath) {
+  if (process.versions.electron) {
+    const Database = require("better-sqlite3");
+    const db = new Database(dbPath);
+    db.pragma("journal_mode = WAL");
+    db.pragma("synchronous = NORMAL");
+    return db;
+  }
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(dbPath);
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("PRAGMA synchronous = NORMAL");
+  return db;
+}
+
+function createTriggers(db) {
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS notes_ai AFTER INSERT ON notes BEGIN
+      INSERT INTO notes_fts(rowid, name_fold, title_fold, body_fold)
+      VALUES (new.id, new.name_fold, new.title_fold, new.body_fold);
+    END;
+    CREATE TRIGGER IF NOT EXISTS notes_ad AFTER DELETE ON notes BEGIN
+      INSERT INTO notes_fts(notes_fts, rowid, name_fold, title_fold, body_fold)
+      VALUES ('delete', old.id, old.name_fold, old.title_fold, old.body_fold);
+    END;
+    CREATE TRIGGER IF NOT EXISTS notes_au AFTER UPDATE ON notes BEGIN
+      INSERT INTO notes_fts(notes_fts, rowid, name_fold, title_fold, body_fold)
+      VALUES ('delete', old.id, old.name_fold, old.title_fold, old.body_fold);
+      INSERT INTO notes_fts(rowid, name_fold, title_fold, body_fold)
+      VALUES (new.id, new.name_fold, new.title_fold, new.body_fold);
+    END;
+  `);
+}
+
+function dropTriggers(db) {
+  db.exec(`
+    DROP TRIGGER IF EXISTS notes_ai;
+    DROP TRIGGER IF EXISTS notes_ad;
+    DROP TRIGGER IF EXISTS notes_au;
+  `);
+}
+
+function noteRow(note) {
+  const body = String(note.body ?? "");
+  const name = String(note.name ?? "");
+  const title = titleOf(body, name);
+  return {
+    path: String(note.relPath),
+    name,
+    title,
+    body,
+    bodyFold: fold(body),
+    nameFold: fold(name),
+    titleFold: fold(title),
+    mtime: Number(note.mtime) || 0,
+    size: Number(note.size) || 0,
+  };
+}
+
+function openHandle(dbPath) {
+  try {
+    const db = openDatabase(dbPath);
+    ensureSchema(db);
+    return db;
+  } catch {
+    fs.rmSync(dbPath, { force: true });
+    fs.rmSync(`${dbPath}-wal`, { force: true });
+    fs.rmSync(`${dbPath}-shm`, { force: true });
+    const db = openDatabase(dbPath);
+    try {
+      ensureSchema(db);
+    } catch (second) {
+      try {
+        db.close();
+      } catch {
+        /* close can throw after a failed open */
+      }
+      throw second;
+    }
+    return db;
+  }
+}
+
+function openSearchIndex(dbPath) {
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  const db = openHandle(dbPath);
+
+  const insertNote = () =>
+    db.prepare(
+      `INSERT INTO notes(path, name, title, body, body_fold, name_fold, title_fold, mtime, size)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+
+  function transaction(run) {
+    db.exec("BEGIN");
+    try {
+      run();
+      db.exec("COMMIT");
+    } catch (error) {
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        /* rollback is a no-op when the transaction already ended */
+      }
+      throw error;
+    }
+  }
+
+  function meta(key) {
+    const row = db.prepare("SELECT value FROM meta WHERE key = ?").get(key);
+    return row ? row.value : null;
+  }
+
+  function putMeta(key, value) {
+    db.prepare(
+      "INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    ).run(key, value);
+  }
+
+  function writeNote(note) {
+    const row = noteRow(note);
+    db.prepare("DELETE FROM notes WHERE path = ?").run(row.path);
+    insertNote().run(
+      row.path,
+      row.name,
+      row.title,
+      row.body,
+      row.bodyFold,
+      row.nameFold,
+      row.titleFold,
+      row.mtime,
+      row.size,
+    );
+  }
+
+  function markdownEntries(entries) {
+    return entries.filter((entry) => entry && !entry.isDir && String(entry.name).endsWith(".md"));
+  }
+
+  function replaceAll(vaultPath, notes) {
+    transaction(() => {
+      dropTriggers(db);
+      db.exec("DELETE FROM notes");
+      const insert = insertNote();
+      for (const note of notes) {
+        const row = noteRow(note);
+        insert.run(
+          row.path,
+          row.name,
+          row.title,
+          row.body,
+          row.bodyFold,
+          row.nameFold,
+          row.titleFold,
+          row.mtime,
+          row.size,
+        );
+      }
+      db.exec("INSERT INTO notes_fts(notes_fts) VALUES('rebuild')");
+      putMeta("vault", vaultPath);
+      putMeta("schema", SCHEMA);
+      putMeta("ready", "1");
+      createTriggers(db);
+    });
+  }
+
+  function readyFor(vaultPath) {
+    return meta("ready") === "1" && meta("schema") === SCHEMA && meta("vault") === vaultPath;
+  }
+
+  function sync(vaultPath, entries, readBody) {
+    const files = markdownEntries(entries);
+    if (!readyFor(vaultPath)) {
+      const notes = [];
+      for (const entry of files) {
+        const body = readBody(entry.relPath);
+        if (typeof body !== "string") continue;
+        notes.push({ ...entry, body });
+      }
+      replaceAll(vaultPath, notes);
+      return { mode: "full", updated: notes.length };
+    }
+
+    const existing = new Map(
+      db.prepare("SELECT path, mtime, size FROM notes").all().map((row) => [row.path, row]),
+    );
+    const next = new Map(files.map((entry) => [entry.relPath, entry]));
+    const removed = [];
+    for (const relPath of existing.keys()) {
+      if (!next.has(relPath)) removed.push(relPath);
+    }
+    const changed = [];
+    for (const entry of files) {
+      const prev = existing.get(entry.relPath);
+      const mtime = Number(entry.mtime) || 0;
+      const size = Number(entry.size) || 0;
+      if (!prev || prev.mtime !== mtime || prev.size !== size) changed.push(entry);
+    }
+    if (removed.length === 0 && changed.length === 0) return { mode: "noop", updated: 0 };
+
+    let updated = 0;
+    transaction(() => {
+      const removeOne = db.prepare("DELETE FROM notes WHERE path = ?");
+      for (const relPath of removed) {
+        removeOne.run(relPath);
+        updated += 1;
+      }
+      for (const entry of changed) {
+        const body = readBody(entry.relPath);
+        if (typeof body !== "string") {
+          removeOne.run(entry.relPath);
+        } else {
+          writeNote({ ...entry, body });
+        }
+        updated += 1;
+      }
+    });
+    return { mode: "diff", updated };
+  }
+
+  function upsert(note) {
+    transaction(() => writeNote(note));
+  }
+
+  function remove(relPath, asDir) {
+    transaction(() => {
+      if (asDir) {
+        db.prepare("DELETE FROM notes WHERE path = ? OR path LIKE ? ESCAPE '\\'").run(
+          relPath,
+          likePrefix(relPath),
+        );
+        return;
+      }
+      db.prepare("DELETE FROM notes WHERE path = ?").run(relPath);
+    });
+  }
+
+  function listNotes() {
+    return db
+      .prepare("SELECT path, name, title, body, mtime, size FROM notes ORDER BY path")
+      .all();
+  }
+
+  function isReady() {
+    return meta("ready") === "1";
+  }
+
+  function close() {
+    db.close();
+  }
+
+  return { sync, upsert, remove, listNotes, isReady, close, dbPath };
+}
+
+function ensureSchema(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS notes (
+      id INTEGER PRIMARY KEY,
+      path TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      body_fold TEXT NOT NULL,
+      name_fold TEXT NOT NULL,
+      title_fold TEXT NOT NULL,
+      mtime REAL NOT NULL,
+      size INTEGER NOT NULL
+    );
+    CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts USING fts5(
+      name_fold,
+      title_fold,
+      body_fold,
+      content='notes',
+      content_rowid='id',
+      tokenize='trigram'
+    );
+  `);
+  createTriggers(db);
+}
+
+module.exports = {
+  INDEX_FILE_NAME,
+  openSearchIndex,
+};
