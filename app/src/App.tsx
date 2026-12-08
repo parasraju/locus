@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { elapsedMs, formatFirstNoteTiming, monotonicNow } from "../electron/startupTiming.js";
 import { api, hasApi } from "./api";
 import type { Command, EditorMode, FlatEntry, LineWidth, Tab, Theme } from "./types";
-import { applyTaskToggle } from "./lib/format";
+import { applyTaskToggle, explorerRowLabel, titleOf } from "./lib/format";
 import {
   DEFAULT_DAILY_FOLDER,
   DEFAULT_DAILY_PATTERN,
@@ -1221,7 +1221,15 @@ export default function App() {
                       }
                     }}
                   >
-                    <span className="truncate">{t.name}</span>
+                    <span className="truncate" title={t.relPath}>
+                      {t.relPath === activeRel
+                        ? titleOf(content, t.name)
+                        : explorerRowLabel({
+                            isDir: false,
+                            name: t.name,
+                            title: files.find((file) => file.relPath === t.relPath)?.title,
+                          })}
+                    </span>
                     {t.dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-locus-warning" />}
                     <button
                       className="invisible shrink-0 text-locus-ink-muted hover:text-locus-danger group-hover:visible group-focus-within:visible"

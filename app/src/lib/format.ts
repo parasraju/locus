@@ -3,6 +3,13 @@ export function stripFrontmatter(content: string): string {
   return m ? content.slice(m[0].length) : content;
 }
 
+export function explorerRowLabel(entry: { isDir: boolean; name: string; title?: string | null }): string {
+  if (entry.isDir) return entry.name;
+  const title = entry.title?.trim();
+  if (title) return title;
+  return entry.name.replace(/\.md$/i, "");
+}
+
 export function titleOf(content: string, name: string): string {
   const fm = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (fm) {

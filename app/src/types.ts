@@ -4,6 +4,7 @@ export interface FlatEntry {
   isDir: boolean;
   size?: number;
   mtime?: number;
+  title?: string;
 }
 
 export interface TrashedItem {

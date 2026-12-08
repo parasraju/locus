@@ -30,7 +30,7 @@ Module.prototype.require = function (id) {
   return originalRequire.apply(this, arguments);
 };
 
-const { walkVault } = require("../electron/main.cjs");
+const { walkVault, useVault, refreshIndex, applyIndexEvent, listEntries, closeVault } = require("../electron/main.cjs");
 
 Module.prototype.require = originalRequire;
 for (const listener of process.listeners("uncaughtException")) {
@@ -59,6 +59,38 @@ test("walkVault omits node_modules paths from the vault listing", async () => {
 
     assert.deepEqual(relPaths, [".hidden.md", "keep.md", "src", "src/note.md", "vendor"]);
   } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("walkVault records a frontmatter title, a heading, or the file name", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "locus-title-"));
+  try {
+    await writeRel(root, "front.md", "---\r\ntitle: Hello\r\n---\r\n\r\n# Other\r\n");
+    await writeRel(root, "heading.md", "# Heading Title\n\nBody\n");
+    await writeRel(root, "plain.md", "just words\n");
+    const entries = await walkVault(root);
+    const title = (rel) => entries.find((entry) => entry.relPath === rel).title;
+    assert.equal(title("front.md"), "Hello");
+    assert.equal(title("heading.md"), "Heading Title");
+    assert.equal(title("plain.md"), "plain");
+  } finally {
+    await fsp.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("saving a new heading updates the indexed title", async () => {
+  const root = await fsp.mkdtemp(path.join(os.tmpdir(), "locus-retitle-"));
+  try {
+    await writeRel(root, "note.md", "# Old Title\n");
+    useVault(root);
+    await refreshIndex();
+    await writeRel(root, "note.md", "# New Title\n");
+    await applyIndexEvent("change", path.join(root, "note.md"));
+    const entry = listEntries().find((item) => item.relPath === "note.md");
+    assert.equal(entry.title, "New Title");
+  } finally {
+    await closeVault();
     await fsp.rm(root, { recursive: true, force: true });
   }
 });

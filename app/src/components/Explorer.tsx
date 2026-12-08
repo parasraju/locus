@@ -5,7 +5,7 @@ import { matchesFilename, visibleRelPaths, type FilterNode } from "../lib/explor
 import { visibleRelPathsForTag, type TagNode } from "../lib/tags";
 import { folderRevealPaths } from "../lib/wikilinkOpen";
 import { TagTree } from "./TagTree";
-import { formatBytes } from "../lib/format";
+import { explorerRowLabel, formatBytes } from "../lib/format";
 import icon from "../assets/icon.png";
 import {
   Search,
@@ -28,6 +28,7 @@ interface TreeNode {
   relPath: string;
   name: string;
   isDir: boolean;
+  title?: string;
   size?: number;
   mtime?: number;
   children: Map<string, TreeNode>;
@@ -53,11 +54,15 @@ function buildTree(entries: FlatEntry[]): TreeNode {
           relPath: acc,
           name: parts[i],
           isDir: isLast ? e.isDir : true,
+          title: isLast ? e.title : undefined,
           size: isLast ? e.size : undefined,
           mtime: isLast ? e.mtime : undefined,
           children: new Map(),
         };
         node.children.set(parts[i], child);
+      } else if (isLast) {
+        child.title = e.title;
+        child.isDir = e.isDir;
       }
       node = child;
     }
@@ -235,7 +240,7 @@ export function Explorer(props: ExplorerProps) {
                 onClick={(e) => e.stopPropagation()}
               />
             ) : (
-              <span className={node.isDir ? "font-medium" : ""}>{node.name}</span>
+              <span className={node.isDir ? "font-medium" : ""}>{explorerRowLabel(node)}</span>
             )}
           </button>
           {!node.isDir && node.size != null && (
@@ -297,7 +302,7 @@ export function Explorer(props: ExplorerProps) {
         title={f}
       >
         <Star size={12} className="shrink-0 text-locus-warning" fill="currentColor" />
-        <span className="truncate">{f.split("/").pop()}</span>
+        <span className="truncate">{explorerRowLabel({ isDir: false, name: f.split("/").pop() ?? f, title: props.files.find((file) => file.relPath === f)?.title })}</span>
       </button>
     ));
 
@@ -381,7 +386,7 @@ export function Explorer(props: ExplorerProps) {
                 title={f.relPath}
               >
                 <FileText size={12} className="shrink-0 text-locus-ink-muted" />
-                <span className="truncate">{f.relPath}</span>
+                <span className="truncate">{explorerRowLabel(f)}</span>
               </button>
             ))}
           </div>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { stripFrontmatter, titleOf, wordCount } from "../src/lib/format.ts";
+import { explorerRowLabel, stripFrontmatter, titleOf, wordCount } from "../src/lib/format.ts";
 
 test("a CRLF note uses its frontmatter title", () => {
   const content = "---\r\ntitle: From Frontmatter\r\n---\r\n\r\n# Heading Title\r\n";
@@ -24,6 +24,21 @@ test("a heading title has no carriage return", () => {
 
 test("a note with no title falls back to the file name", () => {
   assert.equal(titleOf("just words\n", "My File.md"), "My File");
+});
+
+test("the explorer and tab label follows the title, and two notes may share it", () => {
+  const front = titleOf("---\r\ntitle: Hello\r\n---\r\n\r\n# Other\r\n", "a.md");
+  const heading = titleOf("# Hello heading\n\nBody\n", "b.md");
+  const plain = titleOf("just words\r\n", "My File.md");
+  assert.equal(explorerRowLabel({ isDir: false, name: "a.md", title: front }), "Hello");
+  assert.equal(explorerRowLabel({ isDir: false, name: "b.md", title: heading }), "Hello heading");
+  assert.equal(explorerRowLabel({ isDir: false, name: "My File.md", title: plain }), "My File");
+  assert.equal(explorerRowLabel({ isDir: false, name: "My File.md" }), "My File");
+  assert.equal(
+    explorerRowLabel({ isDir: false, name: "other.md", title: "Hello" }),
+    explorerRowLabel({ isDir: false, name: "a.md", title: "Hello" }),
+  );
+  assert.equal(explorerRowLabel({ isDir: true, name: "Notes", title: "Ignored" }), "Notes");
 });
 
 test("CRLF frontmatter is left out of the note body", () => {

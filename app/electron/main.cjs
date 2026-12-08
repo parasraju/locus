@@ -138,6 +138,21 @@ function isIgnored(name) {
   return IGNORED_DIRS.has(name);
 }
 
+async function noteTitleAt(full, name) {
+  if (!String(name).toLowerCase().endsWith(".md")) return undefined;
+  let handle;
+  try {
+    handle = await fsp.open(full, "r");
+    const buf = Buffer.alloc(8192);
+    const { bytesRead } = await handle.read(buf, 0, buf.length, 0);
+    return titleOf(buf.toString("utf8", 0, bytesRead), name);
+  } catch {
+    return titleOf("", name);
+  } finally {
+    if (handle) await handle.close();
+  }
+}
+
 async function walkVault(root) {
   const out = [];
   const stack = [root];
@@ -168,13 +183,16 @@ async function walkVault(root) {
         } catch {
           continue;
         }
-        out.push({
+        const file = {
           relPath,
           name: entry.name,
           isDir: false,
           size: stat.size,
           mtime: stat.mtimeMs,
-        });
+        };
+        const title = await noteTitleAt(full, entry.name);
+        if (title) file.title = title;
+        out.push(file);
       }
     }
   }
@@ -309,6 +327,8 @@ async function applyIndexEvent(event, absPath) {
   }
 
   const next = { relPath, name, isDir: false, size: stat.size, mtime: stat.mtimeMs };
+  const title = await noteTitleAt(absPath, name);
+  if (title) next.title = title;
   const index = cachedEntries.findIndex((entry) => entry.relPath === relPath);
   if (index >= 0) cachedEntries[index] = next;
   else cachedEntries.push(next);
