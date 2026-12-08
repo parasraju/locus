@@ -66,3 +66,89 @@ export function extractTags(content: string): string[] {
   while ((match = INLINE_TAG.exec(masked))) add(match[2]);
   return tags;
 }
+
+export interface TagNode {
+  name: string;
+  path: string;
+  count: number;
+  children: TagNode[];
+}
+
+interface MutableTagNode {
+  name: string;
+  path: string;
+  count: number;
+  children: Map<string, MutableTagNode>;
+}
+
+function ensureTag(root: Map<string, MutableTagNode>, tag: string): MutableTagNode | null {
+  const parts = tag.split("/").filter((part) => part.length > 0);
+  if (parts.length === 0) return null;
+  let map = root;
+  let node: MutableTagNode | null = null;
+  let path = "";
+  for (const part of parts) {
+    path = path ? `${path}/${part}` : part;
+    let child = map.get(part);
+    if (!child) {
+      child = { name: part, path, count: 0, children: new Map() };
+      map.set(part, child);
+    }
+    node = child;
+    map = child.children;
+  }
+  return node;
+}
+
+function freezeTags(map: Map<string, MutableTagNode>): TagNode[] {
+  return [...map.values()]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((node) => ({
+      name: node.name,
+      path: node.path,
+      count: node.count,
+      children: freezeTags(node.children),
+    }));
+}
+
+export function buildTagTree(notes: readonly { relPath: string; content: string }[]): TagNode[] {
+  const root = new Map<string, MutableTagNode>();
+  for (const note of notes) {
+    for (const tag of extractTags(note.content)) {
+      const node = ensureTag(root, tag);
+      if (node) node.count += 1;
+    }
+  }
+  return freezeTags(root);
+}
+
+export function notesWithTag(
+  notes: readonly { relPath: string; content: string }[],
+  tagPath: string,
+): string[] {
+  return notes
+    .filter((note) => extractTags(note.content).includes(tagPath))
+    .map((note) => note.relPath)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+export function nextSelectedTag(current: string | null, clicked: string): string | null {
+  return current === clicked ? null : clicked;
+}
+
+export function visibleRelPathsForTag(
+  relPaths: readonly string[],
+  notePaths: readonly string[] | null,
+): string[] {
+  if (notePaths == null) return [...relPaths];
+  const keep = new Set<string>();
+  for (const rel of notePaths) {
+    const parts = rel.split("/");
+    let acc = "";
+    for (const part of parts) {
+      acc = acc ? `${acc}/${part}` : part;
+      keep.add(acc);
+    }
+  }
+  return relPaths.filter((rel) => keep.has(rel));
+}

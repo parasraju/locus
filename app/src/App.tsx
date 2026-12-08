@@ -13,6 +13,7 @@ import {
   planDailyNote,
   type DailyNoteConfig,
 } from "./lib/dailyNotes";
+import { buildTagTree, notesWithTag } from "./lib/tags";
 import {
   TEMPLATES_MISSING,
   listTemplates,
@@ -77,6 +78,9 @@ export default function App() {
     templatePath: DEFAULT_DAILY_TEMPLATE,
   });
   const [dailySettingsOpen, setDailySettingsOpen] = useState(false);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [tagNotes, setTagNotes] = useState<{ relPath: string; content: string }[]>([]);
+  const tagCache = useRef(new Map<string, { mtime: number; content: string }>());
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [toolbarHover, setToolbarHover] = useState(false);
   const [toolbarTyping, setToolbarTyping] = useState(false);
@@ -130,6 +134,41 @@ export default function App() {
   }, [vault]);
 
   useEffect(() => {
+    if (!vault) return;
+    let cancelled = false;
+    const markdown = files.filter((file) => !file.isDir && file.name.endsWith(".md"));
+    (async () => {
+      const next: { relPath: string; content: string }[] = [];
+      const live = new Set<string>();
+      for (const file of markdown) {
+        live.add(file.relPath);
+        const cached = tagCache.current.get(file.relPath);
+        const text =
+          cached && cached.mtime === (file.mtime ?? 0)
+            ? cached.content
+            : ((await api().fs.read(file.relPath)) ?? "");
+        if (cancelled) return;
+        tagCache.current.set(file.relPath, { mtime: file.mtime ?? 0, content: text });
+        next.push({ relPath: file.relPath, content: text });
+      }
+      for (const key of [...tagCache.current.keys()]) {
+        if (!live.has(key)) tagCache.current.delete(key);
+      }
+      if (!cancelled) setTagNotes(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [files, vault]);
+
+  useEffect(() => {
+    if (!selectedTag) return;
+    const exists = (nodes: ReturnType<typeof buildTagTree>): boolean =>
+      nodes.some((node) => node.path === selectedTag || exists(node.children));
+    if (!exists(buildTagTree(tagNotes))) setSelectedTag(null);
+  }, [tagNotes, selectedTag]);
+
+  useEffect(() => {
     const mark = firstNoteRender.current;
     if (!mark) return;
     firstNoteRender.current = null;
@@ -161,6 +200,9 @@ export default function App() {
   function closeVault() {
     firstNoteRender.current = null;
     vaultOpenRef.current = false;
+    tagCache.current.clear();
+    setTagNotes([]);
+    setSelectedTag(null);
     setFiles([]);
     setTabs([]);
     setSearchOpen(false);
@@ -802,6 +844,11 @@ export default function App() {
 
   const toolbarVisible =
     Boolean(activeRel) && ((toolbarHover && !toolbarTyping) || toolbarFocusWithin);
+  const tagTree = useMemo(() => buildTagTree(tagNotes), [tagNotes]);
+  const tagNotePaths = useMemo(
+    () => (selectedTag ? notesWithTag(tagNotes, selectedTag) : null),
+    [selectedTag, tagNotes],
+  );
 
   if (!ready) return <div className="flex h-full items-center justify-center bg-locus-bg text-locus-ink-muted">Locus…</div>;
   if (noApi) {
@@ -847,6 +894,10 @@ export default function App() {
                     onDelete={deleteFile}
                     onToggleFavorite={toggleFavorite}
                     onReveal={reveal}
+                    tagNodes={tagTree}
+                    selectedTag={selectedTag}
+                    tagNotePaths={tagNotePaths}
+                    onSelectTag={setSelectedTag}
                     onToggleTheme={toggleTheme}
                     onCloseVault={closeVault}
                   />
