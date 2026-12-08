@@ -14,17 +14,7 @@ export function titleOf(content: string, name: string): string {
   return name.replace(/\.md$/i, "");
 }
 
-export function extractTags(content: string): string[] {
-  const source = content.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]*`/g, " ");
-  const tags = new Set<string>();
-  const re = /#([\p{L}\p{N}_/-]+)/gu;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(source))) {
-    const tag = match[1];
-    if (!/^(note|warning|danger|success|info)$/.test(tag)) tags.add(tag);
-  }
-  return [...tags];
-}
+export { extractTags } from "./tags.ts";
 
 const TASK_LINE = /^(\s*[-*+]\s+)\[[ xX]\]/;
 

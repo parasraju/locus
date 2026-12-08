@@ -65,6 +65,7 @@ export interface EditorPaneHandle {
   flush: () => void;
   format: (kind: ToolbarFormat) => void;
   focus: () => void;
+  insertText: (text: string) => boolean;
 }
 
 interface EditorPaneProps {
@@ -275,6 +276,18 @@ export function EditorPane(props: EditorPaneProps) {
     },
     focus() {
       viewRef.current?.focus();
+    },
+    insertText(text: string) {
+      const view = viewRef.current;
+      if (!view) return false;
+      const range = view.state.selection.main;
+      view.dispatch({
+        changes: { from: range.from, to: range.to, insert: text },
+        selection: { anchor: range.from + text.length },
+      });
+      flushRef.current();
+      view.focus();
+      return true;
     },
   }));
 

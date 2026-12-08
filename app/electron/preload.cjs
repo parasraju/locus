@@ -27,6 +27,10 @@ const locus = {
     trash: (relPath) => ipcRenderer.invoke("fs:trash", relPath),
     reveal: (relPath) => ipcRenderer.invoke("shell:reveal", relPath),
   },
+  trash: {
+    list: () => ipcRenderer.invoke("trash:list"),
+    restore: (trashRel) => ipcRenderer.invoke("trash:restore", trashRel),
+  },
   search: {
     notes: (query, opts) => ipcRenderer.invoke("search:notes", query, opts),
   },

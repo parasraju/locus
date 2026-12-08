@@ -13,7 +13,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const chokidar = require("chokidar");
-const { moveToTrash } = require("./trash.cjs");
+const { listTrash, moveToTrash, parseTrashRel, restoreFromTrash } = require("./trash.cjs");
 const { titleOf } = require("./noteTitle.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
@@ -503,6 +503,22 @@ function registerIpc() {
     await trashPath(assertRelPath(relPath));
     await refreshIndex();
     return true;
+  });
+
+  ipcMain.handle("trash:list", async () => {
+    if (!activeVault) throw new Error("No active vault");
+    return listTrash({ vaultRoot: activeVault });
+  });
+
+  ipcMain.handle("trash:restore", async (_e, trashRel) => {
+    const rel = assertRelPath(trashRel);
+    safeResolve(rel);
+    const item = parseTrashRel(rel);
+    if (!item) throw new Error("Not a trashed item");
+    safeResolve(item.originalPath);
+    const restored = await restoreFromTrash({ vaultRoot: activeVault, trashRel: rel });
+    await refreshIndex();
+    return restored;
   });
 
   ipcMain.handle("search:notes", async (_e, query, opts) => searchNotes(query, opts));

@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { FlatEntry } from "../types";
 import { matchesFilename, visibleRelPaths, type FilterNode } from "../lib/explorerFilter";
+import { visibleRelPathsForTag, type TagNode } from "../lib/tags";
+import { TagTree } from "./TagTree";
 import { formatBytes } from "../lib/format";
 import icon from "../assets/icon.png";
 import {
@@ -95,6 +97,10 @@ interface ExplorerProps {
   onReveal: (relPath: string) => void;
   onToggleTheme: () => void;
   onCloseVault: () => void;
+  tagNodes: TagNode[];
+  selectedTag: string | null;
+  tagNotePaths: string[] | null;
+  onSelectTag: (path: string | null) => void;
 }
 
 export function Explorer(props: ExplorerProps) {
@@ -105,7 +111,17 @@ export function Explorer(props: ExplorerProps) {
   const [renameValue, setRenameValue] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  const tree = useMemo(() => buildTree(props.files), [props.files]);
+  const treeFiles = useMemo(() => {
+    if (!props.tagNotePaths) return props.files;
+    const visible = new Set(
+      visibleRelPathsForTag(
+        props.files.map((file) => file.relPath),
+        props.tagNotePaths,
+      ),
+    );
+    return props.files.filter((file) => visible.has(file.relPath));
+  }, [props.files, props.tagNotePaths]);
+  const tree = useMemo(() => buildTree(treeFiles), [treeFiles]);
   const visiblePaths = useMemo(
     () => visibleRelPaths([...tree.children.values()].map(toFilterNode), filter),
     [tree, filter],
@@ -361,6 +377,10 @@ export function Explorer(props: ExplorerProps) {
       <div className="mx-3 my-2 border-t border-locus-border" />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2">
+        <TagTree nodes={props.tagNodes} selected={props.selectedTag} onSelect={props.onSelectTag} />
+        {props.tagNotePaths && tree.children.size === 0 && (
+          <p className="px-3 py-4 text-center text-locus-ui text-locus-ink-muted">No notes with this tag</p>
+        )}
         {sortChildren(tree, "name").map((c) => renderRow(c, 0))}
         {visiblePaths && visiblePaths.size === 0 && (
           <div className="flex flex-col items-center px-4 py-10 text-center">

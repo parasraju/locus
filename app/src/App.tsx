@@ -2,7 +2,27 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { elapsedMs, formatFirstNoteTiming, monotonicNow } from "../electron/startupTiming.js";
 import { api, hasApi } from "./api";
 import type { Command, EditorMode, FlatEntry, Tab, Theme } from "./types";
-import { applyTaskToggle, todayIso } from "./lib/format";
+import { applyTaskToggle } from "./lib/format";
+import {
+  DEFAULT_DAILY_FOLDER,
+  DEFAULT_DAILY_PATTERN,
+  DEFAULT_DAILY_TEMPLATE,
+  adjacentDailyDay,
+  dailyNoteRelPath,
+  normalizeDailyConfig,
+  planDailyNote,
+  type DailyNoteConfig,
+} from "./lib/dailyNotes";
+import { buildTagTree, notesWithTag } from "./lib/tags";
+import {
+  TEMPLATES_MISSING,
+  listTemplates,
+  noteAlreadyExists,
+  noteRelFromName,
+  renderTemplate,
+  templateContextForNote,
+  templatesFolderExists,
+} from "./lib/templates";
 import { findNote } from "./lib/resolveNote";
 import type { ToolbarFormat } from "./lib/formatActions";
 import { VaultGate } from "./components/VaultGate";
@@ -14,6 +34,8 @@ import { StatusBar } from "./components/StatusBar";
 import { RightPanel } from "./components/RightPanel";
 import { Toolbar } from "./components/Toolbar";
 import { PromptModal, type PromptRequest } from "./components/PromptModal";
+import { ChoiceList, type ChoiceRequest } from "./components/ChoiceList";
+import { DailyNoteSettings } from "./components/DailyNoteSettings";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { EmptyState } from "./components/EmptyState";
 import { X } from "lucide-react";
@@ -49,6 +71,16 @@ export default function App() {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [prompt, setPrompt] = useState<PromptRequest | null>(null);
+  const [choice, setChoice] = useState<ChoiceRequest | null>(null);
+  const [dailyConfig, setDailyConfig] = useState<DailyNoteConfig>({
+    folder: DEFAULT_DAILY_FOLDER,
+    pattern: DEFAULT_DAILY_PATTERN,
+    templatePath: DEFAULT_DAILY_TEMPLATE,
+  });
+  const [dailySettingsOpen, setDailySettingsOpen] = useState(false);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [tagNotes, setTagNotes] = useState<{ relPath: string; content: string }[]>([]);
+  const tagCache = useRef(new Map<string, { mtime: number; content: string }>());
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [toolbarHover, setToolbarHover] = useState(false);
   const [toolbarTyping, setToolbarTyping] = useState(false);
@@ -102,6 +134,41 @@ export default function App() {
   }, [vault]);
 
   useEffect(() => {
+    if (!vault) return;
+    let cancelled = false;
+    const markdown = files.filter((file) => !file.isDir && file.name.endsWith(".md"));
+    (async () => {
+      const next: { relPath: string; content: string }[] = [];
+      const live = new Set<string>();
+      for (const file of markdown) {
+        live.add(file.relPath);
+        const cached = tagCache.current.get(file.relPath);
+        const text =
+          cached && cached.mtime === (file.mtime ?? 0)
+            ? cached.content
+            : ((await api().fs.read(file.relPath)) ?? "");
+        if (cancelled) return;
+        tagCache.current.set(file.relPath, { mtime: file.mtime ?? 0, content: text });
+        next.push({ relPath: file.relPath, content: text });
+      }
+      for (const key of [...tagCache.current.keys()]) {
+        if (!live.has(key)) tagCache.current.delete(key);
+      }
+      if (!cancelled) setTagNotes(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [files, vault]);
+
+  useEffect(() => {
+    if (!selectedTag) return;
+    const exists = (nodes: ReturnType<typeof buildTagTree>): boolean =>
+      nodes.some((node) => node.path === selectedTag || exists(node.children));
+    if (!exists(buildTagTree(tagNotes))) setSelectedTag(null);
+  }, [tagNotes, selectedTag]);
+
+  useEffect(() => {
     const mark = firstNoteRender.current;
     if (!mark) return;
     firstNoteRender.current = null;
@@ -133,6 +200,9 @@ export default function App() {
   function closeVault() {
     firstNoteRender.current = null;
     vaultOpenRef.current = false;
+    tagCache.current.clear();
+    setTagNotes([]);
+    setSelectedTag(null);
     setFiles([]);
     setTabs([]);
     setSearchOpen(false);
@@ -252,6 +322,8 @@ export default function App() {
 
   const contentRef = useRef(content);
   contentRef.current = content;
+  const filesRef = useRef(files);
+  filesRef.current = files;
   const activeRelRef = useRef(activeRel);
   activeRelRef.current = activeRel;
   const dirtyRef = useRef(dirty);
@@ -367,17 +439,103 @@ export default function App() {
     });
   }
 
-  async function openDaily() {
-    if (!vault) return;
-    const name = todayIso();
-    const rel = `${name}.md`;
-    try {
-      await api().fs.createNote(rel, `# ${name}\n\n`);
-    } catch {
-      // File already exists — just open it
+  async function loadDailyConfig(): Promise<DailyNoteConfig> {
+    const folder = await api().settings.get("dailyNoteFolder", DEFAULT_DAILY_FOLDER);
+    const pattern = await api().settings.get("dailyNotePattern", DEFAULT_DAILY_PATTERN);
+    const templatePath = await api().settings.get("dailyNoteTemplate", DEFAULT_DAILY_TEMPLATE);
+    const config = normalizeDailyConfig({ folder, pattern, templatePath });
+    setDailyConfig(config);
+    return config;
+  }
+
+  async function openDailyOn(day: Date, config?: DailyNoteConfig) {
+    if (!vaultOpenRef.current) return;
+    const resolved = config ?? (await loadDailyConfig());
+    const rel = dailyNoteRelPath(resolved, day);
+    const exists = filesRef.current.some((entry) => !entry.isDir && entry.relPath === rel);
+    const template = exists ? null : await api().fs.read(resolved.templatePath);
+    const plan = planDailyNote({
+      config: resolved,
+      day,
+      clock: new Date(),
+      exists,
+      template,
+    });
+    if (plan.create && plan.body != null) {
+      try {
+        await api().fs.createNote(plan.relPath, plan.body);
+        if (plan.notice) toast(plan.notice);
+      } catch (error) {
+        const message = String((error as Error).message ?? error);
+        if (!/Already exists/i.test(message)) {
+          toast(message, "error");
+          return;
+        }
+      }
     }
     await refreshFiles();
-    await openNote(rel);
+    await openNote(plan.relPath);
+  }
+
+  async function openDaily() {
+    await openDailyOn(new Date());
+  }
+
+  async function restoreTrashed(trashRel: string) {
+    try {
+      const restored = await api().trash.restore(trashRel);
+      await refreshFiles();
+      toast(`Restored ${restored.originalPath}`);
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
+  async function showTrash() {
+    if (!vaultOpenRef.current) return;
+    try {
+      const items = await api().trash.list();
+      if (items.length === 0) {
+        toast("Trash is empty");
+        return;
+      }
+      setChoice({
+        title: "Trash",
+        items: items.map((item) => ({
+          id: item.trashRel,
+          title: item.originalPath,
+          detail: item.date,
+        })),
+        empty: "Trash is empty",
+        onSubmit: (id) => {
+          void restoreTrashed(id);
+        },
+      });
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
+  async function openAdjacentDaily(delta: number) {
+    if (!vaultOpenRef.current) return;
+    const config = await loadDailyConfig();
+    const day = adjacentDailyDay(config, activeRelRef.current, new Date(), delta);
+    await openDailyOn(day, config);
+  }
+
+  async function openDailySettings() {
+    if (!vaultOpenRef.current) return;
+    await loadDailyConfig();
+    setDailySettingsOpen(true);
+  }
+
+  async function saveDailySettings(config: DailyNoteConfig) {
+    const next = normalizeDailyConfig(config);
+    await api().settings.set("dailyNoteFolder", next.folder);
+    await api().settings.set("dailyNotePattern", next.pattern);
+    await api().settings.set("dailyNoteTemplate", next.templatePath);
+    setDailyConfig(next);
+    setDailySettingsOpen(false);
   }
 
   async function renameFile(oldRel: string, newRel: string) {
@@ -467,6 +625,102 @@ export default function App() {
     editorRef.current?.format(kind);
   }
 
+  function insertIntoActive(text: string) {
+    const rel = activeRelRef.current;
+    if (!rel) {
+      toast("Open a note before inserting a template.", "error");
+      return;
+    }
+    if (editorRef.current?.insertText(text)) return;
+    handleChange(rel, `${contentRef.current}${text}`);
+  }
+
+  async function applyInsertTemplate(relPath: string) {
+    const active = activeRelRef.current;
+    if (!active) {
+      toast("Open a note before inserting a template.", "error");
+      return;
+    }
+    try {
+      const source = await api().fs.read(relPath);
+      if (source == null) {
+        toast("Could not read that template.", "error");
+        return;
+      }
+      insertIntoActive(renderTemplate(source, templateContextForNote(active, new Date())));
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
+  async function createNoteFromTemplate(templateRel: string, name: string) {
+    let rel: string;
+    try {
+      rel = noteRelFromName(name);
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+      return;
+    }
+    if (noteAlreadyExists(filesRef.current, rel)) {
+      toast(`A note already exists at ${rel}`, "error");
+      return;
+    }
+    try {
+      const source = await api().fs.read(templateRel);
+      if (source == null) {
+        toast("Could not read that template.", "error");
+        return;
+      }
+      await api().fs.createNote(rel, renderTemplate(source, templateContextForNote(rel, new Date())));
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+      return;
+    }
+    await refreshFiles();
+    await openNote(rel);
+  }
+
+  function newNoteFromTemplate() {
+    if (!vaultOpenRef.current) return;
+    const entries = filesRef.current;
+    if (!templatesFolderExists(entries)) {
+      toast(TEMPLATES_MISSING, "error");
+      return;
+    }
+    setChoice({
+      title: "New note from template",
+      items: listTemplates(entries),
+      empty: "No Markdown files in Templates yet.",
+      onSubmit: (id) => {
+        setPrompt({
+          title: "New note from template",
+          placeholder: "Note name",
+          initial: "Untitled",
+          onSubmit: (name) => {
+            void createNoteFromTemplate(id, name);
+          },
+        });
+      },
+    });
+  }
+
+  function insertTemplate() {
+    if (!vaultOpenRef.current) return;
+    const entries = filesRef.current;
+    if (!templatesFolderExists(entries)) {
+      toast(TEMPLATES_MISSING, "error");
+      return;
+    }
+    setChoice({
+      title: "Insert template",
+      items: listTemplates(entries),
+      empty: "No Markdown files in Templates yet.",
+      onSubmit: (id) => {
+        void applyInsertTemplate(id);
+      },
+    });
+  }
+
   function openVaultSearch() {
     if (!vaultOpenRef.current) return;
     setPaletteOpen(false);
@@ -486,7 +740,51 @@ export default function App() {
         run: () => openVaultSearch(),
       },
       { id: "new-note", title: "New note", category: "File", hint: "Ctrl+N", run: () => newNote() },
-      { id: "daily", title: "Open daily note", category: "File", hint: "Ctrl+J", run: () => openDaily() },
+      {
+        id: "insert-template",
+        title: "Insert template",
+        category: "File",
+        run: () => actionsRef.current.insertTemplate(),
+      },
+      {
+        id: "new-from-template",
+        title: "New note from template",
+        category: "File",
+        run: () => actionsRef.current.newNoteFromTemplate(),
+      },
+      { id: "daily", title: "Open daily note", category: "File", hint: "Ctrl+J", run: () => actionsRef.current.openDaily() },
+      {
+        id: "daily-settings",
+        title: "Daily note settings",
+        category: "File",
+        run: () => {
+          void actionsRef.current.openDailySettings();
+        },
+      },
+      {
+        id: "daily-previous",
+        title: "Open previous daily note",
+        category: "File",
+        run: () => {
+          void actionsRef.current.openPreviousDaily();
+        },
+      },
+      {
+        id: "daily-next",
+        title: "Open next daily note",
+        category: "File",
+        run: () => {
+          void actionsRef.current.openNextDaily();
+        },
+      },
+      {
+        id: "show-trash",
+        title: "Show trash",
+        category: "File",
+        run: () => {
+          void actionsRef.current.showTrash();
+        },
+      },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
@@ -498,8 +796,42 @@ export default function App() {
     [vault, tabs, activeRel],
   );
 
-  const actionsRef = useRef({ cycleMode, toggleTheme, newNote, openDaily, closeTab, openVaultSearch });
-  actionsRef.current = { cycleMode, toggleTheme, newNote, openDaily, closeTab, openVaultSearch };
+  const actionsRef = useRef({
+    cycleMode,
+    toggleTheme,
+    newNote,
+    openDaily,
+    closeTab,
+    openVaultSearch,
+    insertTemplate,
+    newNoteFromTemplate,
+    openDailySettings,
+    openPreviousDaily: () => {
+      void openAdjacentDaily(-1);
+    },
+    openNextDaily: () => {
+      void openAdjacentDaily(1);
+    },
+    showTrash,
+  });
+  actionsRef.current = {
+    cycleMode,
+    toggleTheme,
+    newNote,
+    openDaily,
+    closeTab,
+    openVaultSearch,
+    insertTemplate,
+    newNoteFromTemplate,
+    openDailySettings,
+    openPreviousDaily: () => {
+      void openAdjacentDaily(-1);
+    },
+    openNextDaily: () => {
+      void openAdjacentDaily(1);
+    },
+    showTrash,
+  };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the
   // first render would keep the first editor mode and theme forever.
@@ -557,6 +889,11 @@ export default function App() {
 
   const toolbarVisible =
     Boolean(activeRel) && ((toolbarHover && !toolbarTyping) || toolbarFocusWithin);
+  const tagTree = useMemo(() => buildTagTree(tagNotes), [tagNotes]);
+  const tagNotePaths = useMemo(
+    () => (selectedTag ? notesWithTag(tagNotes, selectedTag) : null),
+    [selectedTag, tagNotes],
+  );
 
   if (!ready) return <div className="flex h-full items-center justify-center bg-locus-bg text-locus-ink-muted">Locus…</div>;
   if (noApi) {
@@ -602,6 +939,10 @@ export default function App() {
                     onDelete={deleteFile}
                     onToggleFavorite={toggleFavorite}
                     onReveal={reveal}
+                    tagNodes={tagTree}
+                    selectedTag={selectedTag}
+                    tagNotePaths={tagNotePaths}
+                    onSelectTag={setSelectedTag}
                     onToggleTheme={toggleTheme}
                     onCloseVault={closeVault}
                   />
@@ -751,6 +1092,15 @@ export default function App() {
       />
 
       <PromptModal request={prompt} onClose={() => setPrompt(null)} />
+      <ChoiceList request={choice} onClose={() => setChoice(null)} />
+      <DailyNoteSettings
+        open={dailySettingsOpen}
+        initial={dailyConfig}
+        onClose={() => setDailySettingsOpen(false)}
+        onSave={(config) => {
+          void saveDailySettings(config);
+        }}
+      />
 
       <div className="pointer-events-none fixed bottom-8 right-4 z-50 flex flex-col gap-2">
         {toasts.map((t) => (

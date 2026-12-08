@@ -6,6 +6,12 @@ export interface FlatEntry {
   mtime?: number;
 }
 
+export interface TrashedItem {
+  trashRel: string;
+  originalPath: string;
+  date: string;
+}
+
 export interface SearchResult {
   relPath: string;
   title: string;
@@ -21,6 +27,9 @@ export interface Settings {
   theme: Theme;
   recentVaults: string[];
   favorites: string[];
+  dailyNoteFolder?: string;
+  dailyNotePattern?: string;
+  dailyNoteTemplate?: string;
 }
 
 export type EditorMode = "source" | "split" | "reading";

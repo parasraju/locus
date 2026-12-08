@@ -5,7 +5,7 @@ const fsp = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const { moveToTrash } = require("../electron/trash.cjs");
+const { listTrash, moveToTrash, restoreFromTrash } = require("../electron/trash.cjs");
 
 const DAY = new Date("2026-11-27T12:00:00.000Z");
 const STAMP = "2026-11-27";
@@ -175,6 +175,72 @@ test("a third trash of the same folder still keeps every copy", async () => {
     assert.equal(
       await fsp.readFile(path.join(root, ".locus", "trash", `${STAMP}-3`, "a", "Notes", "One.md"), "utf8"),
       "three\n",
+    );
+  });
+});
+
+test("trash list reports the original path and date, and restore puts the text back", async () => {
+  await withVault(async (root) => {
+    await writeRel(root, "a/Ideas.md", "hello\n");
+    await moveToTrash({ vaultRoot: root, relPath: "a/Ideas.md", now: DAY });
+    const items = await listTrash({ vaultRoot: root });
+    assert.deepEqual(items, [
+      {
+        trashRel: `.locus/trash/${STAMP}/a/Ideas.md`,
+        originalPath: "a/Ideas.md",
+        date: STAMP,
+      },
+    ]);
+    const restored = await restoreFromTrash({ vaultRoot: root, trashRel: items[0].trashRel });
+    assert.deepEqual(restored, { originalPath: "a/Ideas.md", date: STAMP });
+    assert.deepEqual(await filesOutsideTrash(root), [{ rel: "a/Ideas.md", text: "hello\n" }]);
+    assert.deepEqual(await listTrash({ vaultRoot: root }), []);
+  });
+});
+
+test("restore refuses to overwrite an existing note and changes nothing", async () => {
+  await withVault(async (root) => {
+    await writeRel(root, "a/Ideas.md", "current\n");
+    await writeRel(root, `.locus/trash/${STAMP}/a/Ideas.md`, "trashed\n");
+    await assert.rejects(
+      () => restoreFromTrash({ vaultRoot: root, trashRel: `.locus/trash/${STAMP}/a/Ideas.md` }),
+      /already exists at a\/Ideas.md/,
+    );
+    assert.equal(await fsp.readFile(path.join(root, "a", "Ideas.md"), "utf8"), "current\n");
+    assert.equal(
+      await fsp.readFile(path.join(root, ".locus", "trash", STAMP, "a", "Ideas.md"), "utf8"),
+      "trashed\n",
+    );
+  });
+});
+
+test("restore rejects a path that leaves the vault", async () => {
+  await withVault(async (root) => {
+    await assert.rejects(
+      () => restoreFromTrash({ vaultRoot: root, trashRel: "../outside.md" }),
+      /escapes vault root/,
+    );
+    await assert.rejects(
+      () => restoreFromTrash({ vaultRoot: root, trashRel: ".locus/trash/not-a-day/note.md" }),
+      /Not a trashed item/,
+    );
+  });
+});
+
+test("a collision day folder still reports the calendar date", async () => {
+  await withVault(async (root) => {
+    await writeRel(root, "a/Ideas.md", "first\n");
+    await moveToTrash({ vaultRoot: root, relPath: "a/Ideas.md", now: DAY });
+    await writeRel(root, "a/Ideas.md", "second\n");
+    await moveToTrash({ vaultRoot: root, relPath: "a/Ideas.md", now: DAY });
+    const items = await listTrash({ vaultRoot: root });
+    assert.deepEqual(
+      items.map((item) => item.date),
+      [STAMP, STAMP],
+    );
+    assert.deepEqual(
+      items.map((item) => item.trashRel).sort(),
+      [`.locus/trash/${STAMP}-2/a/Ideas.md`, `.locus/trash/${STAMP}/a/Ideas.md`].sort(),
     );
   });
 });
