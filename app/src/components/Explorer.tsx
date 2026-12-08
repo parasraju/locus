@@ -6,7 +6,8 @@ import { visibleRelPathsForTag, type TagNode } from "../lib/tags";
 import { folderRevealPaths } from "../lib/wikilinkOpen";
 import { TagTree } from "./TagTree";
 import { explorerRowLabel, formatBytes } from "../lib/format";
-import { currentModPlatform, shortcutLabel } from "../lib/modKey";
+import { EMPTY_FOLDER, EMPTY_FOLDER_ACTION, emptyVaultHint } from "../lib/emptyCopy";
+import { currentModPlatform, modName, shortcutLabel } from "../lib/modKey";
 import icon from "../assets/icon.png";
 import {
   Search,
@@ -290,6 +291,18 @@ export function Explorer(props: ExplorerProps) {
           </div>
         )}
 
+        {node.isDir && isOpen && children.length === 0 && (
+          <div className="py-1 pr-1" style={{ paddingLeft: (depth + 1) * 16 + 8 }}>
+            <p className="text-locus-meta text-locus-ink-muted">{EMPTY_FOLDER}</p>
+            <button
+              type="button"
+              className="text-locus-meta font-medium text-locus-accent-text"
+              onClick={() => props.onNewNote(node.relPath)}
+            >
+              {EMPTY_FOLDER_ACTION}
+            </button>
+          </div>
+        )}
         {node.isDir && isOpen && children.filter(childVisible).map((c) => renderRow(c, depth + 1))}
       </div>
     );
@@ -431,6 +444,7 @@ export function Explorer(props: ExplorerProps) {
               <FilePlus2 size={20} />
             </div>
             <p className="mt-3 text-locus-ui text-locus-ink-secondary">Vault is empty</p>
+            <p className="mt-1 text-locus-meta text-locus-ink-muted">{emptyVaultHint(modName(currentModPlatform()))}</p>
             <button
               className="mt-2 text-locus-ui font-medium text-locus-accent-text hover:underline"
               onClick={() => props.onNewNote("")}
