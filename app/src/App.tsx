@@ -3,6 +3,13 @@ import { elapsedMs, formatFirstNoteTiming, monotonicNow } from "../electron/star
 import { api, hasApi } from "./api";
 import type { Command, EditorMode, FlatEntry, Tab, Theme } from "./types";
 import { applyTaskToggle, todayIso } from "./lib/format";
+import {
+  TEMPLATES_MISSING,
+  listTemplates,
+  noteTitleFromRel,
+  renderTemplate,
+  templatesFolderExists,
+} from "./lib/templates";
 import { findNote } from "./lib/resolveNote";
 import type { ToolbarFormat } from "./lib/formatActions";
 import { VaultGate } from "./components/VaultGate";
@@ -14,6 +21,7 @@ import { StatusBar } from "./components/StatusBar";
 import { RightPanel } from "./components/RightPanel";
 import { Toolbar } from "./components/Toolbar";
 import { PromptModal, type PromptRequest } from "./components/PromptModal";
+import { ChoiceList, type ChoiceRequest } from "./components/ChoiceList";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { EmptyState } from "./components/EmptyState";
 import { X } from "lucide-react";
@@ -49,6 +57,7 @@ export default function App() {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [prompt, setPrompt] = useState<PromptRequest | null>(null);
+  const [choice, setChoice] = useState<ChoiceRequest | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [toolbarHover, setToolbarHover] = useState(false);
   const [toolbarTyping, setToolbarTyping] = useState(false);
@@ -252,6 +261,8 @@ export default function App() {
 
   const contentRef = useRef(content);
   contentRef.current = content;
+  const filesRef = useRef(files);
+  filesRef.current = files;
   const activeRelRef = useRef(activeRel);
   activeRelRef.current = activeRel;
   const dirtyRef = useRef(dirty);
@@ -467,6 +478,56 @@ export default function App() {
     editorRef.current?.format(kind);
   }
 
+  function insertIntoActive(text: string) {
+    const rel = activeRelRef.current;
+    if (!rel) {
+      toast("Open a note before inserting a template.", "error");
+      return;
+    }
+    if (editorRef.current?.insertText(text)) return;
+    handleChange(rel, `${contentRef.current}${text}`);
+  }
+
+  async function applyInsertTemplate(relPath: string) {
+    const active = activeRelRef.current;
+    if (!active) {
+      toast("Open a note before inserting a template.", "error");
+      return;
+    }
+    try {
+      const source = await api().fs.read(relPath);
+      if (source == null) {
+        toast("Could not read that template.", "error");
+        return;
+      }
+      insertIntoActive(
+        renderTemplate(source, {
+          title: noteTitleFromRel(active),
+          now: new Date(),
+        }),
+      );
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
+  function insertTemplate() {
+    if (!vaultOpenRef.current) return;
+    const entries = filesRef.current;
+    if (!templatesFolderExists(entries)) {
+      toast(TEMPLATES_MISSING, "error");
+      return;
+    }
+    setChoice({
+      title: "Insert template",
+      items: listTemplates(entries),
+      empty: "No Markdown files in Templates yet.",
+      onSubmit: (id) => {
+        void applyInsertTemplate(id);
+      },
+    });
+  }
+
   function openVaultSearch() {
     if (!vaultOpenRef.current) return;
     setPaletteOpen(false);
@@ -486,6 +547,12 @@ export default function App() {
         run: () => openVaultSearch(),
       },
       { id: "new-note", title: "New note", category: "File", hint: "Ctrl+N", run: () => newNote() },
+      {
+        id: "insert-template",
+        title: "Insert template",
+        category: "File",
+        run: () => actionsRef.current.insertTemplate(),
+      },
       { id: "daily", title: "Open daily note", category: "File", hint: "Ctrl+J", run: () => openDaily() },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
@@ -498,8 +565,24 @@ export default function App() {
     [vault, tabs, activeRel],
   );
 
-  const actionsRef = useRef({ cycleMode, toggleTheme, newNote, openDaily, closeTab, openVaultSearch });
-  actionsRef.current = { cycleMode, toggleTheme, newNote, openDaily, closeTab, openVaultSearch };
+  const actionsRef = useRef({
+    cycleMode,
+    toggleTheme,
+    newNote,
+    openDaily,
+    closeTab,
+    openVaultSearch,
+    insertTemplate,
+  });
+  actionsRef.current = {
+    cycleMode,
+    toggleTheme,
+    newNote,
+    openDaily,
+    closeTab,
+    openVaultSearch,
+    insertTemplate,
+  };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the
   // first render would keep the first editor mode and theme forever.
@@ -751,6 +834,7 @@ export default function App() {
       />
 
       <PromptModal request={prompt} onClose={() => setPrompt(null)} />
+      <ChoiceList request={choice} onClose={() => setChoice(null)} />
 
       <div className="pointer-events-none fixed bottom-8 right-4 z-50 flex flex-col gap-2">
         {toasts.map((t) => (
