@@ -3,6 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Theme } from "../types";
 import {
   SETTING_ROWS,
+  SETTINGS_STORAGE_NOTE,
   categoriesFor,
   settingsCommand,
   stepFontSize,
@@ -130,6 +131,7 @@ export function SettingsView(props: SettingsViewProps) {
           </div>
         </div>
         <div className="mt-4 min-w-0 flex-1 sm:mt-0 sm:pl-4">
+          <p className="mb-4 text-locus-meta text-locus-ink-muted">{SETTINGS_STORAGE_NOTE}</p>
           {blocks.map((block) => (
             <section key={block.name} className="mb-6 last:mb-0">
               <div className="locus-section-label px-0">{block.name}</div>

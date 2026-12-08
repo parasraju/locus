@@ -5,6 +5,7 @@ export const FONT_SIZE_MIN = 12;
 export const FONT_SIZE_MAX = 20;
 export const FONT_SIZE_DEFAULT = 16;
 export const THEME_DEFAULT: Theme = "dark";
+export const SETTINGS_STORAGE_NOTE = "Settings are stored locally on this machine.";
 export const THEME_ORDER = ["dark", "light", "system"] as const satisfies readonly Theme[];
 
 export type SettingCategoryId = "appearance" | "editor" | "files";
@@ -23,14 +24,16 @@ export const SETTING_ROWS = [
     category: "appearance",
     block: "Theme",
     label: "Theme",
-    description: "System follows this computer.",
+    description:
+      "Dark, Light, and System. System follows the OS color scheme. The change applies at once and is remembered after restart.",
   },
   {
     id: "font-size",
     category: "editor",
     block: "Text",
     label: "Font size",
-    description: "Body size. Reading view stays 2px larger.",
+    description:
+      "12 to 20 px, default 16. The size applies to the editor and the reading view, which stays 2 px larger.",
   },
 ] as const satisfies readonly SettingRow[];
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   FONT_SIZE_DEFAULT,
+  SETTINGS_STORAGE_NOTE,
   SETTING_ROWS,
   applyEditorTypography,
   clampEditorFontSize,
@@ -88,6 +89,11 @@ test("settings offers theme and font size, with the system theme description", (
     SETTING_ROWS.map((row) => row.label),
     ["Theme", "Font size"],
   );
-  assert.equal(SETTING_ROWS.find((row) => row.id === "theme")?.description, "System follows this computer.");
-  assert.equal(SETTING_ROWS.find((row) => row.id === "font-size")?.description, "Body size. Reading view stays 2px larger.");
+  const theme = SETTING_ROWS.find((row) => row.id === "theme")?.description ?? "";
+  const font = SETTING_ROWS.find((row) => row.id === "font-size")?.description ?? "";
+  assert.match(theme, /System follows the OS color scheme/);
+  assert.match(theme, /remembered after restart/);
+  assert.match(font, /12 to 20 px, default 16/);
+  assert.match(font, /reading view/);
+  assert.equal(SETTINGS_STORAGE_NOTE, "Settings are stored locally on this machine.");
 });
