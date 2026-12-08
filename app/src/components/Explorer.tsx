@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { FlatEntry } from "../types";
 import { matchesFilename, visibleRelPaths, type FilterNode } from "../lib/explorerFilter";
 import { visibleRelPathsForTag, type TagNode } from "../lib/tags";
+import { folderRevealPaths } from "../lib/wikilinkOpen";
 import { TagTree } from "./TagTree";
 import { formatBytes } from "../lib/format";
 import icon from "../assets/icon.png";
@@ -101,6 +102,7 @@ interface ExplorerProps {
   selectedTag: string | null;
   tagNotePaths: string[] | null;
   onSelectTag: (path: string | null) => void;
+  expandFolder?: { relPath: string; nonce: number } | null;
 }
 
 export function Explorer(props: ExplorerProps) {
@@ -110,6 +112,17 @@ export function Explorer(props: ExplorerProps) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    const reveal = props.expandFolder;
+    if (!reveal) return;
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      next.add("");
+      for (const relPath of folderRevealPaths(reveal.relPath)) next.add(relPath);
+      return next;
+    });
+  }, [props.expandFolder]);
 
   const treeFiles = useMemo(() => {
     if (!props.tagNotePaths) return props.files;

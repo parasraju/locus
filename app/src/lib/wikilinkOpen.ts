@@ -16,6 +16,7 @@ export function createNoteOffer(name: string): { title: string; body: string; su
 
 export type WikilinkTarget =
   | { kind: "note"; relPath: string; heading: string }
+  | { kind: "folder"; relPath: string }
   | { kind: "create"; relPath: string; name: string }
   | { kind: "invalid"; name: string };
 
@@ -38,6 +39,27 @@ export function noteRelForTitle(name: string): string | null {
   return parts.join("/");
 }
 
+export function findFolder(files: readonly NoteFile[], name: string): string | null {
+  const normalized = name.trim().replace(/\\/g, "/").replace(/\/+$/g, "").toLowerCase();
+  if (!normalized) return null;
+  const exact = files.find((file) => file.isDir && file.relPath.toLowerCase() === normalized);
+  if (exact) return exact.relPath;
+  const base = normalized.split("/").pop() ?? normalized;
+  const match = files.find((file) => file.isDir && file.name.toLowerCase() === base);
+  return match ? match.relPath : null;
+}
+
+export function folderRevealPaths(relPath: string): string[] {
+  const parts = relPath.split("/").filter((part) => part.length > 0);
+  const paths: string[] = [];
+  let acc = "";
+  for (const part of parts) {
+    acc = acc ? `${acc}/${part}` : part;
+    paths.push(acc);
+  }
+  return paths;
+}
+
 function displayName(name: string): string {
   const parts = name.replace(/\\/g, "/").split("/");
   const last = parts[parts.length - 1] ?? name;
@@ -49,6 +71,8 @@ export function resolveWikilink(files: readonly NoteFile[], target: string): Wik
   if (!name) return { kind: "invalid", name: target.trim() || target };
   const note = findNote(files, name);
   if (note) return { kind: "note", relPath: note, heading };
+  const folder = findFolder(files, name);
+  if (folder) return { kind: "folder", relPath: folder };
   const relPath = noteRelForTitle(name);
   if (!relPath) return { kind: "invalid", name };
   return { kind: "create", relPath, name: displayName(name) };

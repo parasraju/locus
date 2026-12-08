@@ -94,6 +94,8 @@ export default function App() {
   const [firstNoteRenderId, setFirstNoteRenderId] = useState(0);
   const [headingJump, setHeadingJump] = useState<{ rel: string; heading: string; id: number } | null>(null);
   const headingSeq = useRef(0);
+  const [folderReveal, setFolderReveal] = useState<{ relPath: string; nonce: number } | null>(null);
+  const folderRevealSeq = useRef(0);
 
   const dark = theme === "dark" || (theme === "system" && systemPrefersDark());
 
@@ -605,6 +607,13 @@ export default function App() {
       });
       return;
     }
+    if (resolved.kind === "folder") {
+      setSearchOpen(false);
+      setShowSidebar(true);
+      folderRevealSeq.current += 1;
+      setFolderReveal({ relPath: resolved.relPath, nonce: folderRevealSeq.current });
+      return;
+    }
     if (resolved.kind === "invalid") {
       toast(`No note named "${resolved.name || target}"`);
       return;
@@ -970,6 +979,7 @@ export default function App() {
                     onSelectTag={setSelectedTag}
                     onToggleTheme={toggleTheme}
                     onCloseVault={closeVault}
+                    expandFolder={folderReveal}
                   />
                 )}
               </aside>
