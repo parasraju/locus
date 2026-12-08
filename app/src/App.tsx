@@ -24,6 +24,10 @@ import {
   templatesFolderExists,
 } from "./lib/templates";
 import { createNoteOffer, resolveWikilink } from "./lib/wikilinkOpen";
+import katexCss from "katex/dist/katex.min.css?raw";
+import { exportStyles, noteExportDocument, renderMermaidSvg } from "./lib/exportDocument";
+
+const noteExportCss = exportStyles(katexCss);
 import type { ToolbarFormat } from "./lib/formatActions";
 import { VaultGate } from "./components/VaultGate";
 import { Explorer } from "./components/Explorer";
@@ -651,6 +655,27 @@ export default function App() {
     handleChange(rel, next);
   }
 
+  async function exportNoteHtml() {
+    const rel = activeRelRef.current;
+    if (!rel) {
+      toast("Open a note to export");
+      return;
+    }
+    const title = rel.split("/").pop()?.replace(/\.md$/i, "") || "note";
+    try {
+      const html = await noteExportDocument({
+        markdown: contentRef.current,
+        title,
+        css: noteExportCss,
+        renderDiagram: renderMermaidSvg,
+      });
+      const result = await api().export.html({ html, defaultName: `${title}.html` });
+      if (result.written) toast("Exported HTML");
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
   function outlineJump(offset: number) {
     editorRef.current?.scrollToOffset(offset);
   }
@@ -820,6 +845,7 @@ export default function App() {
         },
       },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
+      { id: "export-html", title: "Export note to HTML", category: "File", run: () => void exportNoteHtml() },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
       { id: "toggle-panel", title: "Toggle panel", category: "View", hint: "Ctrl+Shift+E", run: () => setShowRight((s) => !s) },

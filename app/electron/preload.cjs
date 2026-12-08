@@ -34,6 +34,9 @@ const locus = {
   search: {
     notes: (query, opts) => ipcRenderer.invoke("search:notes", query, opts),
   },
+  export: {
+    html: (payload) => ipcRenderer.invoke("export:html", payload),
+  },
   on: {
     fsChanged: (cb) => {
       const listener = () => cb();

@@ -30,6 +30,9 @@ interface LocusApi {
   search: {
     notes: (query: string, opts?: { caseSensitive?: boolean; regex?: boolean; folder?: string }) => Promise<SearchResult[]>;
   };
+  export: {
+    html: (payload: { html: string; defaultName: string }) => Promise<{ written: boolean; filePath?: string }>;
+  };
   on: {
     fsChanged: (cb: () => void) => () => void;
     themeToggle: (cb: (theme: Theme) => void) => () => void;

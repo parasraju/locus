@@ -16,6 +16,7 @@ const chokidar = require("chokidar");
 const { listTrash, moveToTrash, parseTrashRel, restoreFromTrash } = require("./trash.cjs");
 const { titleOf } = require("./noteTitle.cjs");
 const { applySavedHeadings } = require("./headingLinks.cjs");
+const { exportDefaultName, writeChosenFile } = require("./exportFile.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -536,6 +537,19 @@ function registerIpc() {
   });
 
   ipcMain.handle("search:notes", async (_e, query, opts) => searchNotes(query, opts));
+
+  ipcMain.handle("export:html", async (_e, payload) => {
+    const body = payload && typeof payload === "object" ? payload : {};
+    const html = assertString(body.html, "html");
+    const defaultName = exportDefaultName(body.defaultName, "note.html");
+    return writeChosenFile({
+      showSaveDialog: (opts) => dialog.showSaveDialog(opts),
+      writeFile: (filePath, data) => fsp.writeFile(filePath, data),
+      defaultPath: defaultName,
+      contents: html,
+      filters: [{ name: "HTML", extensions: ["html"] }],
+    });
+  });
 
   ipcMain.handle("shell:reveal", async (_e, relPath) => {
     const full = safeResolve(assertRelPath(relPath));
