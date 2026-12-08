@@ -42,6 +42,9 @@ import { ChoiceList, type ChoiceRequest } from "./components/ChoiceList";
 import { DailyNoteSettings } from "./components/DailyNoteSettings";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { EmptyState } from "./components/EmptyState";
+import { WhatsNewPanel } from "./components/WhatsNewPanel";
+import { changelogSection, shouldShowWhatsNew } from "./lib/whatsNew";
+import pkg from "../package.json";
 import { X } from "lucide-react";
 
 interface Toast {
@@ -86,6 +89,7 @@ export default function App() {
   const [tagNotes, setTagNotes] = useState<{ relPath: string; content: string }[]>([]);
   const tagCache = useRef(new Map<string, { mtime: number; content: string }>());
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [whatsNew, setWhatsNew] = useState<string | null>(null);
   const [toolbarHover, setToolbarHover] = useState(false);
   const [toolbarTyping, setToolbarTyping] = useState(false);
   const [toolbarFocusWithin, setToolbarFocusWithin] = useState(false);
@@ -107,6 +111,28 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
+
+  useEffect(() => {
+    if (!ready || !hasApi) return;
+    let cancelled = false;
+    (async () => {
+      const seen = await api().settings.get("seenChangelogVersion", "");
+      const seenVersion = typeof seen === "string" ? seen : "";
+      if (!shouldShowWhatsNew(seenVersion, pkg.version)) return;
+      const markdown = await api().app.changelog();
+      const section = changelogSection(typeof markdown === "string" ? markdown : "", pkg.version);
+      if (!section || cancelled) return;
+      setWhatsNew(section);
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
+
+  function dismissWhatsNew() {
+    setWhatsNew(null);
+    if (hasApi) void api().settings.set("seenChangelogVersion", pkg.version);
+  }
 
   useEffect(() => {
     if (!hasApi) {
@@ -1214,6 +1240,8 @@ export default function App() {
           void saveDailySettings(config);
         }}
       />
+
+      {whatsNew ? <WhatsNewPanel version={pkg.version} body={whatsNew} onClose={dismissWhatsNew} /> : null}
 
       <div className="pointer-events-none fixed bottom-8 right-4 z-50 flex flex-col gap-2">
         {toasts.map((t) => (

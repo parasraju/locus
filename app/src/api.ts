@@ -34,6 +34,9 @@ interface LocusApi {
     html: (payload: { html: string; defaultName: string }) => Promise<{ written: boolean; filePath?: string }>;
     pdf: (payload: { html: string; defaultName: string }) => Promise<{ written: boolean; filePath?: string }>;
   };
+  app: {
+    changelog: () => Promise<string>;
+  };
   import: {
     plan: (sourcePath: string) => Promise<{
       destination: string;

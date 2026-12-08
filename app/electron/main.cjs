@@ -18,6 +18,7 @@ const { titleOf } = require("./noteTitle.cjs");
 const { applySavedHeadings } = require("./headingLinks.cjs");
 const { exportDefaultName, writeChosenFile, writePdfFile } = require("./exportFile.cjs");
 const { planMarkdownImport, applyMarkdownImport } = require("./importFolder.cjs");
+const { readFirstText } = require("./changelog.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -610,6 +611,13 @@ function registerIpc() {
     pendingImport = null;
     return true;
   });
+
+  ipcMain.handle("app:changelog", async () =>
+    readFirstText([
+      path.resolve(__dirname, "..", "..", "CHANGELOG.md"),
+      path.join(process.resourcesPath, "CHANGELOG.md"),
+    ]),
+  );
 
   ipcMain.handle("shell:reveal", async (_e, relPath) => {
     const full = safeResolve(assertRelPath(relPath));

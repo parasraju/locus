@@ -93,6 +93,12 @@
     },
     "dmg": {
       "artifactName": "${productName}-${version}.${ext}"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "../CHANGELOG.md",
+        "to": "CHANGELOG.md"
+      }
+    ]
   }
 }

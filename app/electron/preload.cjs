@@ -38,6 +38,9 @@ const locus = {
     html: (payload) => ipcRenderer.invoke("export:html", payload),
     pdf: (payload) => ipcRenderer.invoke("export:pdf", payload),
   },
+  app: {
+    changelog: () => ipcRenderer.invoke("app:changelog"),
+  },
   import: {
     plan: (sourcePath) => ipcRenderer.invoke("import:plan", sourcePath),
     apply: () => ipcRenderer.invoke("import:apply"),
