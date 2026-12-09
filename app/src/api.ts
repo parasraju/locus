@@ -30,6 +30,23 @@ interface LocusApi {
   search: {
     notes: (query: string, opts?: { caseSensitive?: boolean; regex?: boolean; folder?: string }) => Promise<SearchResult[]>;
   };
+  export: {
+    html: (payload: { html: string; defaultName: string }) => Promise<{ written: boolean; filePath?: string }>;
+    pdf: (payload: { html: string; defaultName: string }) => Promise<{ written: boolean; filePath?: string }>;
+  };
+  app: {
+    changelog: () => Promise<string>;
+  };
+  import: {
+    plan: (sourcePath: string) => Promise<{
+      destination: string;
+      fileCount: number;
+      conflicts: string[];
+      message: string;
+    }>;
+    apply: () => Promise<{ copied: number; skipped: string[] }>;
+    cancel: () => Promise<boolean>;
+  };
   on: {
     fsChanged: (cb: () => void) => () => void;
     themeToggle: (cb: (theme: Theme) => void) => () => void;

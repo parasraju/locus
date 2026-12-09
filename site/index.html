@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locus</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --ink: #1c1f26;
+      --muted: #5a6372;
+      --accent: #1d4ed8;
+      --surface: #ffffff;
+      --border: #e3e6eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main {
+      max-width: 56rem;
+      margin: 0 auto;
+      padding: 64px 24px 80px;
+    }
+    .mark {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    h1 {
+      margin: 12px 0 8px;
+      font-size: 40px;
+      line-height: 1.2;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+    .pitch { margin: 0; font-size: 18px; color: var(--muted); }
+    .actions { display: flex; gap: 12px; margin: 24px 0 40px; }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a.button {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 8px;
+      background: #3b82f6;
+      color: #0c1220;
+      font-weight: 600;
+    }
+    a.button.secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    figure { margin: 0 0 24px; }
+    img {
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    figcaption {
+      margin-top: 8px;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="mark">Locus</p>
+    <h1>Local-first Markdown notes.</h1>
+    <p class="pitch">Each note is a <code>.md</code> file on your computer.</p>
+    <p class="actions">
+      <a class="button" href="https://github.com/parasraju/locus/releases">Download</a>
+      <a class="button secondary" href="https://github.com/parasraju/locus">Source</a>
+    </p>
+    <figure>
+      <img src="screenshots/light.png" width="1280" height="800" alt="Locus in the light theme, with Welcome.md open">
+      <figcaption>Light</figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/dark.png" width="1280" height="800" alt="Locus in the dark theme, with Welcome.md open">
+      <figcaption>Dark</figcaption>
+    </figure>
+  </main>
+</body>
+</html>

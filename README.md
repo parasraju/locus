@@ -34,7 +34,7 @@ The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Download
 
-The latest release is 0.2.0. It includes a Windows installer and a portable `.exe`. Both are on the [Releases page](https://github.com/parasraju/locus/releases).
+The latest release is 0.2.0. It includes a Windows installer and a portable `.exe`. Both are on the [Releases page](https://github.com/parasraju/locus/releases). The landing page is [site/index.html](site/index.html).
 
 ## Set up, run, and test
 
@@ -61,7 +61,7 @@ npm start
 npm run dist
 ```
 
-`npm run dist` builds the app, then packages the Windows installer with `electron-builder --win --publish never`.
+`npm run dist` builds the app, then packages the Windows installer with `electron-builder --win --publish never`. `npm run dist:mac` packages a macOS DMG named `Locus-<version>.dmg`. Signing stays off. The GitHub release workflow still publishes the Windows build.
 
 ## License
 

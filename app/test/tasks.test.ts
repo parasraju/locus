@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { applyTaskToggle } from "../src/lib/format.ts";
+import { createBlockCache, previewRehypePlugins, previewRemarkPlugins, renderMarkdownBlocks } from "../src/lib/markdownBlocks.ts";
+import { noteUrlTransform } from "../src/lib/urlTransform.ts";
 import { rehypeTaskIndex } from "../src/lib/taskIndex.ts";
 
 test("checking the second task marks that line only", () => {
@@ -47,6 +49,46 @@ test("preview checkboxes are numbered in source order", () => {
   );
   assert.match(html, /data-task-index="0"/);
   assert.match(html, /data-task-index="1"/);
+});
+
+test("a task in a table cell toggles that cell only", () => {
+  const content = "| - [ ] milk | - [ ] eggs |\n| --- | --- |\n";
+  assert.equal(applyTaskToggle(content, 0, true), "| - [x] milk | - [ ] eggs |\n| --- | --- |\n");
+  assert.equal(applyTaskToggle(content, 1, true), "| - [ ] milk | - [x] eggs |\n| --- | --- |\n");
+});
+
+test("a second click stores the checked mark that was empty", () => {
+  const content = "| - [x] milk | - [ ] eggs |\n| --- | --- |\n";
+  assert.equal(applyTaskToggle(content, 0, false), "| - [ ] milk | - [ ] eggs |\n| --- | --- |\n");
+  assert.match(applyTaskToggle(content, 1, true), /\| - \[x\] milk \| - \[x\] eggs \|/);
+});
+
+test("a task list outside the table still toggles the right line", () => {
+  const content = "- [ ] outside\n\n| - [ ] milk | - [ ] eggs |\n| --- | --- |\n\n- [ ] after\n";
+  assert.equal(applyTaskToggle(content, 0, true).split("\n")[0], "- [x] outside");
+  assert.match(applyTaskToggle(content, 1, true), /\| - \[x\] milk \| - \[ \] eggs \|/);
+  const after = applyTaskToggle(content, 3, true);
+  assert.match(after, /^- \[ \] outside/m);
+  assert.match(after, /- \[x\] after\n$/);
+});
+
+test("table cell tasks render as checkboxes in source order", () => {
+  const content = "- [ ] outside\n\n| - [ ] milk | - [ ] eggs |\n| --- | --- |\n\n- [ ] after\n";
+  const cache = createBlockCache<string>();
+  const blocks = renderMarkdownBlocks(cache, content, { dark: false, files: undefined }, (block) =>
+    renderToStaticMarkup(
+      React.createElement(ReactMarkdown, {
+        remarkPlugins: previewRemarkPlugins,
+        rehypePlugins: previewRehypePlugins(block.taskStart),
+        urlTransform: noteUrlTransform,
+        children: block.source,
+      }),
+    ),
+  );
+  const html = blocks.map((block) => block.value).join("");
+  const indexes = [...html.matchAll(/data-task-index="(\d+)"/g)].map((match) => match[1]);
+  assert.deepEqual(indexes, ["0", "1", "2", "3"]);
+  assert.match(html, /type="checkbox"/);
 });
 
 test("an index that is not a task changes nothing", () => {

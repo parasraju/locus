@@ -16,27 +16,58 @@ export function titleOf(content: string, name: string): string {
 
 export { extractTags } from "./tags.ts";
 
-const TASK_LINE = /^(\s*[-*+]\s+)\[[ xX]\]/;
+const TASK_MARKER = /^(\s*[-*+]\s+)\[[ xX]\]/;
 
 function maskCode(content: string): string {
   const blank = (block: string) => block.replace(/[^\n]/g, " ");
   return content.replace(/```[\s\S]*?```/g, blank).replace(/`[^`\n]*`/g, blank);
 }
 
+function isTableRow(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.startsWith("|") && trimmed.endsWith("|") && trimmed.split("|").length >= 3;
+}
+
+function cellSpans(line: string): { text: string; start: number }[] {
+  const cells: { text: string; start: number }[] = [];
+  let start = -1;
+  for (let i = 0; i < line.length; i += 1) {
+    if (line[i] !== "|") continue;
+    if (start >= 0) cells.push({ text: line.slice(start, i), start });
+    start = i + 1;
+  }
+  return cells;
+}
+
+function findTaskHits(content: string): { line: number; markerStart: number }[] {
+  const visible = maskCode(content).split("\n");
+  const hits: { line: number; markerStart: number }[] = [];
+  for (let i = 0; i < visible.length; i += 1) {
+    const line = visible[i] ?? "";
+    if (isTableRow(line)) {
+      for (const cell of cellSpans(line)) {
+        const match = TASK_MARKER.exec(cell.text);
+        if (!match) continue;
+        hits.push({ line: i, markerStart: cell.start + match[1].length });
+      }
+      continue;
+    }
+    const match = TASK_MARKER.exec(line);
+    if (!match) continue;
+    hits.push({ line: i, markerStart: match[1].length });
+  }
+  return hits;
+}
+
 export function applyTaskToggle(content: string, index: number, checked: boolean): string {
   if (index < 0) return content;
+  const hit = findTaskHits(content)[index];
+  if (!hit) return content;
   const lines = content.split("\n");
-  const visible = maskCode(content).split("\n");
-  let seen = 0;
-  for (let i = 0; i < lines.length; i++) {
-    if (!TASK_LINE.test(visible[i] ?? "")) continue;
-    if (seen === index) {
-      lines[i] = lines[i].replace(TASK_LINE, `$1${checked ? "[x]" : "[ ]"}`);
-      return lines.join("\n");
-    }
-    seen += 1;
-  }
-  return content;
+  const line = lines[hit.line] ?? "";
+  const mark = checked ? "[x]" : "[ ]";
+  lines[hit.line] = `${line.slice(0, hit.markerStart)}${mark}${line.slice(hit.markerStart + 3)}`;
+  return lines.join("\n");
 }
 
 function stripCodeAndFrontmatter(content: string): string {

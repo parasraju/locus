@@ -30,6 +30,7 @@ export interface Settings {
   dailyNoteFolder?: string;
   dailyNotePattern?: string;
   dailyNoteTemplate?: string;
+  seenChangelogVersion?: string;
 }
 
 export type EditorMode = "source" | "split" | "reading";

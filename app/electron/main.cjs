@@ -15,6 +15,10 @@ const fsp = require("node:fs/promises");
 const chokidar = require("chokidar");
 const { listTrash, moveToTrash, parseTrashRel, restoreFromTrash } = require("./trash.cjs");
 const { titleOf } = require("./noteTitle.cjs");
+const { applySavedHeadings } = require("./headingLinks.cjs");
+const { exportDefaultName, writeChosenFile, writePdfFile } = require("./exportFile.cjs");
+const { planMarkdownImport, applyMarkdownImport } = require("./importFolder.cjs");
+const { readFirstText } = require("./changelog.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -107,6 +111,7 @@ let watcherPending = [];
 let cachedEntries = [];
 let contentCache = new Map();
 let contentCacheOrder = [];
+let pendingImport = null;
 
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -381,6 +386,22 @@ async function searchNotes(query, opts = {}) {
 // ---------------------------------------------------------------------------
 // IPC gateway (PRD §16.1 SS-02/SS-17/SS-18/SS-19)
 // ---------------------------------------------------------------------------
+async function printHtmlToPdf(html) {
+  const tmp = path.join(app.getPath("temp"), `locus-export-${process.pid}-${Date.now()}.html`);
+  const win = new BrowserWindow({
+    show: false,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  try {
+    await fsp.writeFile(tmp, html, "utf8");
+    await win.loadFile(tmp);
+    return await win.webContents.printToPDF({ printBackground: true });
+  } finally {
+    if (!win.isDestroyed()) win.destroy();
+    await fsp.unlink(tmp).catch(() => {});
+  }
+}
+
 function registerIpc() {
   ipcMain.handle("settings:get", async (_e, key, fallback) =>
     getSetting(assertString(key, "key"), fallback),
@@ -464,7 +485,20 @@ function registerIpc() {
   ipcMain.handle("fs:read", async (_e, relPath) => readNote(assertRelPath(relPath)));
 
   ipcMain.handle("fs:write", async (_e, relPath, content) => {
-    await writeFileAtomic(assertRelPath(relPath), String(content ?? ""));
+    const rp = assertRelPath(relPath);
+    const previous = await readNote(rp);
+    const next = String(content ?? "");
+    await writeFileAtomic(rp, next);
+    if (typeof previous === "string") {
+      await applySavedHeadings({
+        relPath: rp,
+        previous,
+        next,
+        entries: cachedEntries,
+        readNote,
+        writeNote: writeFileAtomic,
+      });
+    }
     return true;
   });
 
@@ -523,6 +557,68 @@ function registerIpc() {
 
   ipcMain.handle("search:notes", async (_e, query, opts) => searchNotes(query, opts));
 
+  ipcMain.handle("export:html", async (_e, payload) => {
+    const body = payload && typeof payload === "object" ? payload : {};
+    const html = assertString(body.html, "html");
+    const defaultName = exportDefaultName(body.defaultName, "note.html");
+    return writeChosenFile({
+      showSaveDialog: (opts) => dialog.showSaveDialog(opts),
+      writeFile: (filePath, data) => fsp.writeFile(filePath, data),
+      defaultPath: defaultName,
+      contents: html,
+      filters: [{ name: "HTML", extensions: ["html"] }],
+    });
+  });
+
+  ipcMain.handle("export:pdf", async (_e, payload) => {
+    const body = payload && typeof payload === "object" ? payload : {};
+    const html = assertString(body.html, "html");
+    const defaultName = exportDefaultName(body.defaultName, "note.pdf");
+    return writePdfFile({
+      showSaveDialog: (opts) => dialog.showSaveDialog(opts),
+      printHtml: printHtmlToPdf,
+      writeFile: (filePath, data) => fsp.writeFile(filePath, data),
+      defaultPath: defaultName,
+      html,
+    });
+  });
+
+  ipcMain.handle("import:plan", async (_e, sourcePath) => {
+    if (!activeVault) throw new Error("No active vault");
+    const source = path.resolve(assertString(sourcePath, "sourcePath"));
+    const stat = await fsp.stat(source);
+    if (!stat.isDirectory()) throw new Error("Not a folder");
+    const plan = await planMarkdownImport({ sourceRoot: source, vaultRoot: activeVault });
+    pendingImport = plan;
+    return {
+      destination: plan.destination,
+      fileCount: plan.copies.length,
+      conflicts: plan.conflicts,
+      message: plan.message,
+    };
+  });
+
+  ipcMain.handle("import:apply", async () => {
+    const plan = pendingImport;
+    pendingImport = null;
+    if (!plan || !activeVault || plan.destination !== activeVault) return { copied: 0, skipped: [] };
+    const result = await applyMarkdownImport(plan);
+    await refreshIndex();
+    return result;
+  });
+
+  ipcMain.handle("import:cancel", async () => {
+    pendingImport = null;
+    return true;
+  });
+
+  ipcMain.handle("app:changelog", async () =>
+    readFirstText([
+      path.resolve(__dirname, "..", "..", "CHANGELOG.md"),
+      path.join(process.resourcesPath, "CHANGELOG.md"),
+    ]),
+  );
+
   ipcMain.handle("shell:reveal", async (_e, relPath) => {
     const full = safeResolve(assertRelPath(relPath));
     shell.showItemInFolder(full);
@@ -574,6 +670,7 @@ async function closeVaultInternal() {
     watcher = null;
   }
   activeVault = null;
+  pendingImport = null;
   cachedEntries = [];
   contentCache = new Map();
   contentCacheOrder = [];

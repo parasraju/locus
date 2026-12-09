@@ -412,10 +412,11 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
     const missing = page.locator("a.locus-wikilink-missing", { hasText: "Missing" });
     await missing.waitFor();
     await missing.click();
-    await waitFor("missing-note toast", async () => {
-      const text = await page.locator("body").innerText();
-      return text.includes('No note named "Missing"') ? text : "";
-    });
+    await page.getByRole("heading", { name: "Create note" }).waitFor();
+    assert.match(await page.locator("body").innerText(), /No note named "Missing"/);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("heading", { name: "Create note" }).waitFor({ state: "hidden" });
+    assert.equal(existsSync(path.join(root, "Missing.md")), false);
 
     const boxes = page.locator('.locus-prose input[type="checkbox"]');
     await boxes.nth(0).click();

@@ -16,7 +16,8 @@
     "test": "node --test",
     "test:electron": "LOCUS_ELECTRON_TEST=1 node --test test/electronApp.test.mjs",
     "perf": "node scripts/perf.mjs",
-    "dist": "npm run build && electron-builder --win --publish never"
+    "dist": "npm run build && electron-builder --win --publish never",
+    "dist:mac": "npm run build && electron-builder --mac dmg --publish never"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.6",
@@ -82,6 +83,22 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "Locus"
-    }
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "identity": null,
+      "icon": "src/assets/icon.png"
+    },
+    "dmg": {
+      "artifactName": "${productName}-${version}.${ext}"
+    },
+    "extraResources": [
+      {
+        "from": "../CHANGELOG.md",
+        "to": "CHANGELOG.md"
+      }
+    ]
   }
 }

@@ -23,7 +23,11 @@ import {
   templateContextForNote,
   templatesFolderExists,
 } from "./lib/templates";
-import { findNote } from "./lib/resolveNote";
+import { createNoteOffer, resolveWikilink } from "./lib/wikilinkOpen";
+import katexCss from "katex/dist/katex.min.css?raw";
+import { exportStyles, noteExportDocument, renderMermaidSvg } from "./lib/exportDocument";
+
+const noteExportCss = exportStyles(katexCss);
 import type { ToolbarFormat } from "./lib/formatActions";
 import { VaultGate } from "./components/VaultGate";
 import { Explorer } from "./components/Explorer";
@@ -38,6 +42,9 @@ import { ChoiceList, type ChoiceRequest } from "./components/ChoiceList";
 import { DailyNoteSettings } from "./components/DailyNoteSettings";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { EmptyState } from "./components/EmptyState";
+import { WhatsNewPanel } from "./components/WhatsNewPanel";
+import { changelogSection, shouldShowWhatsNew } from "./lib/whatsNew";
+import pkg from "../package.json";
 import { X } from "lucide-react";
 
 interface Toast {
@@ -82,6 +89,7 @@ export default function App() {
   const [tagNotes, setTagNotes] = useState<{ relPath: string; content: string }[]>([]);
   const tagCache = useRef(new Map<string, { mtime: number; content: string }>());
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [whatsNew, setWhatsNew] = useState<string | null>(null);
   const [toolbarHover, setToolbarHover] = useState(false);
   const [toolbarTyping, setToolbarTyping] = useState(false);
   const [toolbarFocusWithin, setToolbarFocusWithin] = useState(false);
@@ -94,6 +102,8 @@ export default function App() {
   const [firstNoteRenderId, setFirstNoteRenderId] = useState(0);
   const [headingJump, setHeadingJump] = useState<{ rel: string; heading: string; id: number } | null>(null);
   const headingSeq = useRef(0);
+  const [folderReveal, setFolderReveal] = useState<{ relPath: string; nonce: number } | null>(null);
+  const folderRevealSeq = useRef(0);
 
   const dark = theme === "dark" || (theme === "system" && systemPrefersDark());
 
@@ -101,6 +111,28 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
+
+  useEffect(() => {
+    if (!ready || !hasApi) return;
+    let cancelled = false;
+    (async () => {
+      const seen = await api().settings.get("seenChangelogVersion", "");
+      const seenVersion = typeof seen === "string" ? seen : "";
+      if (!shouldShowWhatsNew(seenVersion, pkg.version)) return;
+      const markdown = await api().app.changelog();
+      const section = changelogSection(typeof markdown === "string" ? markdown : "", pkg.version);
+      if (!section || cancelled) return;
+      setWhatsNew(section);
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
+
+  function dismissWhatsNew() {
+    setWhatsNew(null);
+    if (hasApi) void api().settings.set("seenChangelogVersion", pkg.version);
+  }
 
   useEffect(() => {
     if (!hasApi) {
@@ -594,19 +626,51 @@ export default function App() {
   }
 
   function openByTitle(target: string) {
-    const hash = target.indexOf("#");
-    const name = (hash >= 0 ? target.slice(0, hash) : target).trim();
-    const heading = hash >= 0 ? target.slice(hash + 1).trim() : "";
-    const hit = findNote(files, name);
-    if (!hit) {
-      toast(`No note named "${name || target}"`);
+    const resolved = resolveWikilink(files, target);
+    if (resolved.kind === "note") {
+      const relPath = resolved.relPath;
+      const heading = resolved.heading;
+      void openNote(relPath).then(() => {
+        if (!heading) return;
+        headingSeq.current += 1;
+        setHeadingJump({ rel: relPath, heading, id: headingSeq.current });
+      });
       return;
     }
-    void openNote(hit).then(() => {
-      if (!heading) return;
-      headingSeq.current += 1;
-      setHeadingJump({ rel: hit, heading, id: headingSeq.current });
+    if (resolved.kind === "folder") {
+      setSearchOpen(false);
+      setShowSidebar(true);
+      folderRevealSeq.current += 1;
+      setFolderReveal({ relPath: resolved.relPath, nonce: folderRevealSeq.current });
+      return;
+    }
+    if (resolved.kind === "invalid") {
+      toast(`No note named "${resolved.name || target}"`);
+      return;
+    }
+    const relPath = resolved.relPath;
+    const name = resolved.name;
+    const offer = createNoteOffer(name);
+    setPrompt({
+      title: offer.title,
+      body: offer.body,
+      hideInput: true,
+      submitLabel: offer.submitLabel,
+      onSubmit: () => {
+        void createLinkedNote(relPath, name);
+      },
     });
+  }
+
+  async function createLinkedNote(relPath: string, name: string) {
+    try {
+      await api().fs.createNote(relPath, `# ${name}\n\n`);
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+      return;
+    }
+    await refreshFiles();
+    await openNote(relPath);
   }
 
   function onTaskToggle(offset: number, checked: boolean) {
@@ -615,6 +679,77 @@ export default function App() {
     const next = applyTaskToggle(contentRef.current, offset, checked);
     if (next === contentRef.current) return;
     handleChange(rel, next);
+  }
+
+  async function importMarkdownFolder() {
+    if (!vault) {
+      toast("Open a vault first");
+      return;
+    }
+    const source = await api().vault.pickFolder();
+    if (!source) return;
+    try {
+      const plan = await api().import.plan(source);
+      if (plan.fileCount === 0 && plan.conflicts.length === 0) {
+        await api().import.cancel();
+        toast("That folder has no Markdown files");
+        return;
+      }
+      if (plan.fileCount === 0) {
+        await api().import.cancel();
+        toast(plan.message, "error");
+        return;
+      }
+      setPrompt({
+        title: "Import Markdown folder",
+        body: plan.message,
+        hideInput: true,
+        submitLabel: "Import",
+        onDismiss: () => {
+          void api().import.cancel();
+        },
+        onSubmit: () => {
+          void confirmImport();
+        },
+      });
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
+  async function confirmImport() {
+    try {
+      const result = await api().import.apply();
+      await refreshFiles();
+      const noun = result.copied === 1 ? "file" : "files";
+      toast(`Imported ${result.copied} ${noun}`);
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
+  }
+
+  async function exportNote(kind: "html" | "pdf") {
+    const rel = activeRelRef.current;
+    if (!rel) {
+      toast("Open a note to export");
+      return;
+    }
+    const title = rel.split("/").pop()?.replace(/\.md$/i, "") || "note";
+    try {
+      const html = await noteExportDocument({
+        markdown: contentRef.current,
+        title,
+        css: noteExportCss,
+        renderDiagram: renderMermaidSvg,
+      });
+      const result =
+        kind === "html"
+          ? await api().export.html({ html, defaultName: `${title}.html` })
+          : await api().export.pdf({ html, defaultName: `${title}.pdf` });
+      if (result.written) toast(kind === "html" ? "Exported HTML" : "Exported PDF");
+    } catch (error) {
+      toast(String((error as Error).message ?? error), "error");
+    }
   }
 
   function outlineJump(offset: number) {
@@ -786,6 +921,9 @@ export default function App() {
         },
       },
       { id: "save", title: "Save note", category: "File", hint: "Ctrl+S", run: () => editorRef.current?.saveNow() },
+      { id: "export-html", title: "Export note to HTML", category: "File", run: () => void exportNote("html") },
+      { id: "export-pdf", title: "Export note to PDF", category: "File", run: () => void exportNote("pdf") },
+      { id: "import-markdown", title: "Import Markdown folder", category: "File", run: () => void importMarkdownFolder() },
       { id: "cycle-mode", title: "Cycle editor mode", category: "View", hint: "Ctrl+E", run: () => cycleMode() },
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
       { id: "toggle-panel", title: "Toggle panel", category: "View", hint: "Ctrl+Shift+E", run: () => setShowRight((s) => !s) },
@@ -945,6 +1083,7 @@ export default function App() {
                     onSelectTag={setSelectedTag}
                     onToggleTheme={toggleTheme}
                     onCloseVault={closeVault}
+                    expandFolder={folderReveal}
                   />
                 )}
               </aside>
@@ -1101,6 +1240,8 @@ export default function App() {
           void saveDailySettings(config);
         }}
       />
+
+      {whatsNew ? <WhatsNewPanel version={pkg.version} body={whatsNew} onClose={dismissWhatsNew} /> : null}
 
       <div className="pointer-events-none fixed bottom-8 right-4 z-50 flex flex-col gap-2">
         {toasts.map((t) => (
