@@ -1,7 +1,7 @@
 {
   "name": "locus",
   "productName": "Locus",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "description": "Fast, local-first Markdown knowledge workspace",
   "main": "electron/main.cjs",
   "type": "module",

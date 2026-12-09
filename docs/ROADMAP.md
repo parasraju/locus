@@ -93,7 +93,7 @@ Build packaging in this order.
 
 1. [#49](https://github.com/parasraju/locus/issues/49) Packaging (slice 1): add a macOS DMG target to dist. Signing stays off. Leave `.github/workflows/release.yml` as the Windows job.
 
-`app/package.json` version is 0.2.0. `npm run dist` runs `electron-builder --win` for the NSIS and portable exes. `.github/workflows/release.yml` runs on `windows-latest`. It starts when `app/package.json` changes on `main`, or when someone starts it with `workflow_dispatch`. The job skips packaging and the GitHub release when tag `v` plus the version already exists. Signing is off. `CSC_IDENTITY_AUTO_DISCOVERY` is false in the workflow, and `win.signAndEditExecutable` is false in `app/package.json`. Draft release notes are #60.
+`app/package.json` version is 1.0.0. `npm run dist` runs `electron-builder --win` for the NSIS and portable exes. `.github/workflows/release.yml` runs on `windows-latest`. It starts when `app/package.json` changes on `main`, or when someone starts it with `workflow_dispatch`. The job skips packaging and the GitHub release when tag `v` plus the version already exists. Signing is off. `CSC_IDENTITY_AUTO_DISCOVERY` is false in the workflow, and `win.signAndEditExecutable` is false in `app/package.json`. Draft release notes are #60.
 
 Linux AppImage, deb, and snap targets have no open issue. A root `LICENSE` file has no open issue. `app/package.json` names the MIT license. `CONTRIBUTING.md` and the FAQ are in [pull request #69](https://github.com/parasraju/locus/pull/69), docs: add CONTRIBUTING, FAQ and PR template; fix troubleshooting.
 
