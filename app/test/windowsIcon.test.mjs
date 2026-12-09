@@ -49,7 +49,7 @@ test("the window icon and the taskbar id are the packaged Locus identity", async
   const { applyWindowsShellIdentity, windowIconPath } = await import("../electron/windowsIcon.cjs");
   const pkg = readPackage();
   const icon = windowIconPath(appRoot);
-  assert.equal(path.relative(appRoot, icon), pkg.build.win.icon);
+  assert.equal(path.relative(appRoot, icon).split(path.sep).join("/"), pkg.build.win.icon);
   assert.equal(fs.existsSync(icon), true);
 
   const calls = [];

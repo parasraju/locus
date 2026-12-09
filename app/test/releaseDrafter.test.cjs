@@ -8,7 +8,7 @@ const test = require("node:test");
 const repoRoot = path.resolve(__dirname, "..", "..");
 
 function read(rel) {
-  return fs.readFileSync(path.join(repoRoot, rel), "utf8");
+  return fs.readFileSync(path.join(repoRoot, rel), "utf8").replaceAll("\r\n", "\n");
 }
 
 test("release drafter updates one draft and does not publish or replace the Windows release", () => {

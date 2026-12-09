@@ -18,7 +18,8 @@ const repoRoot = path.resolve(appRoot, "..");
 const electron = path.join(appRoot, "node_modules", "electron", "dist", "electron");
 
 export function countMarkdownReads(traceText, vaultRoot, mainPids) {
-  const root = vaultRoot.endsWith(path.sep) ? vaultRoot : vaultRoot + path.sep;
+  const normalized = String(vaultRoot).replaceAll("\\", "/");
+  const root = normalized.endsWith("/") ? normalized : `${normalized}/`;
   const mains = new Set(mainPids.map((pid) => String(pid)));
   const seen = new Set();
   for (const line of String(traceText).split("\n")) {
@@ -29,7 +30,7 @@ export function countMarkdownReads(traceText, vaultRoot, mainPids) {
     if (/=\s*-1(\s|$)/.test(line)) continue;
     const filePath = match[2].replace(/\\"/g, '"').replace(/\\\\/g, "\\");
     if (!filePath.endsWith(".md")) continue;
-    if (filePath !== vaultRoot && !filePath.startsWith(root)) continue;
+    if (filePath !== normalized && !filePath.startsWith(root)) continue;
     seen.add(filePath);
   }
   return seen.size;
