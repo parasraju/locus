@@ -18,24 +18,26 @@ export function PromptModal({
   request: PromptRequest | null;
   onClose: () => void;
 }) {
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(request?.initial ?? "");
+  const [openRequest, setOpenRequest] = useState(request);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const submitRef = useRef<HTMLButtonElement | null>(null);
 
+  if (request !== openRequest) {
+    setOpenRequest(request);
+    setValue(request?.initial ?? "");
+  }
+
   useEffect(() => {
-    if (request) {
-      setValue(request.initial ?? "");
-      requestAnimationFrame(() => {
-        if (request.hideInput) {
-          submitRef.current?.focus();
-          return;
-        }
-        const el = inputRef.current;
-        if (!el) return;
-        el.focus();
-        el.select();
-      });
+    if (!request) return;
+    if (request.hideInput) {
+      submitRef.current?.focus();
+      return;
     }
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+    el.select();
   }, [request]);
 
   if (!request) return null;
