@@ -13,7 +13,7 @@ test("what's new shows once for a new version and stays dismissed", () => {
 });
 
 test("the panel body is the local changelog section for that version", () => {
-  const changelog = fs.readFileSync(new URL("../../CHANGELOG.md", import.meta.url), "utf8");
+  const changelog = fs.readFileSync(new URL("../../CHANGELOG.md", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   const section = changelogSection(changelog, "0.2.0");
   assert.ok(section);
   assert.match(section, /## \[0\.2\.0\]/);
