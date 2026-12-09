@@ -19,6 +19,7 @@ Module.prototype.require = function (id) {
         },
         on() {},
         exit() {},
+        setAppUserModelId() {},
       },
       BrowserWindow: {
         getAllWindows() {

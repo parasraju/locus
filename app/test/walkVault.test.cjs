@@ -17,6 +17,7 @@ Module.prototype.require = function (id) {
           return new Promise(() => {});
         },
         on() {},
+        setAppUserModelId() {},
       },
       BrowserWindow: {},
       ipcMain: {},

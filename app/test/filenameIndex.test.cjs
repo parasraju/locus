@@ -25,6 +25,7 @@ Module.prototype.require = function (id) {
           if (name !== "userData") throw new Error(`unexpected path ${name}`);
           return userDataDir;
         },
+        setAppUserModelId() {},
       },
       BrowserWindow: { getAllWindows() { return []; } },
       ipcMain: { handle() {} },

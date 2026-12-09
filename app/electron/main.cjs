@@ -23,6 +23,9 @@ const { planMarkdownImport, applyMarkdownImport } = require("./importFolder.cjs"
 const { readFirstText } = require("./changelog.cjs");
 const { INDEX_FILE_NAME, openSearchIndex } = require("./ftsIndex.cjs");
 const { describeHit, replaceLiteral } = require("./replaceVault.cjs");
+const { applyWindowsShellIdentity, windowIconPath } = require("./windowsIcon.cjs");
+
+applyWindowsShellIdentity(app);
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -870,7 +873,7 @@ function createWindow() {
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#111315" : "#F7F8FA",
     show: false,
     title: "Locus",
-    icon: path.join(__dirname, "..", "src", "assets", "icon.png"),
+    icon: windowIconPath(path.join(__dirname, "..")),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
