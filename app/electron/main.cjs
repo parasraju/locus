@@ -19,6 +19,8 @@ const { applySavedHeadings } = require("./headingLinks.cjs");
 const { exportDefaultName, writeChosenFile, writePdfFile } = require("./exportFile.cjs");
 const { planMarkdownImport, applyMarkdownImport } = require("./importFolder.cjs");
 const { readFirstText } = require("./changelog.cjs");
+const { INDEX_FILE_NAME, openSearchIndex } = require("./ftsIndex.cjs");
+const { describeHit, replaceLiteral } = require("./replaceVault.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -112,6 +114,7 @@ let cachedEntries = [];
 let contentCache = new Map();
 let contentCacheOrder = [];
 let pendingImport = null;
+let searchIndex = null;
 
 function escapeRegExp(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -185,6 +188,64 @@ async function refreshIndex() {
   contentCacheOrder = [];
 }
 
+function ensureSearchIndex() {
+  if (searchIndex) return searchIndex;
+  if (!app || typeof app.getPath !== "function") return null;
+  let dir;
+  try {
+    dir = app.getPath("userData");
+  } catch {
+    return null;
+  }
+  if (!dir) return null;
+  fs.mkdirSync(dir, { recursive: true });
+  searchIndex = openSearchIndex(path.join(dir, INDEX_FILE_NAME));
+  return searchIndex;
+}
+
+function readVaultBody(relPath) {
+  try {
+    return fs.readFileSync(safeResolve(relPath), "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function syncSearchIndex() {
+  const index = ensureSearchIndex();
+  if (!index || !activeVault) return null;
+  return index.sync(activeVault, cachedEntries, readVaultBody);
+}
+
+function touchSearchIndex(relPath, kind) {
+  if (!searchIndex || !activeVault) return;
+  if (kind === "unlinkDir") {
+    searchIndex.remove(relPath, true);
+    return;
+  }
+  if (kind === "unlink") {
+    searchIndex.remove(relPath, false);
+    return;
+  }
+  const entry = cachedEntries.find((item) => item.relPath === relPath);
+  if (!entry || entry.isDir || !entry.name.endsWith(".md")) {
+    searchIndex.remove(relPath, false);
+    return;
+  }
+  const body = readVaultBody(relPath);
+  if (body == null) {
+    searchIndex.remove(relPath, false);
+    return;
+  }
+  searchIndex.upsert({
+    relPath,
+    name: entry.name,
+    mtime: entry.mtime,
+    size: entry.size,
+    body,
+  });
+}
+
 function useVault(root) {
   activeVault = root;
 }
@@ -226,6 +287,7 @@ async function applyIndexEvent(event, absPath) {
       event === "unlinkDir" ||
       cachedEntries.some((entry) => entry.relPath === relPath && entry.isDir);
     removeIndexed(relPath, asDir);
+    touchSearchIndex(relPath, asDir ? "unlinkDir" : "unlink");
     return;
   }
 
@@ -234,6 +296,7 @@ async function applyIndexEvent(event, absPath) {
     stat = await fsp.stat(absPath);
   } catch {
     removeIndexed(relPath, event === "addDir");
+    touchSearchIndex(relPath, event === "addDir" ? "unlinkDir" : "unlink");
     return;
   }
 
@@ -250,6 +313,7 @@ async function applyIndexEvent(event, absPath) {
   if (index >= 0) cachedEntries[index] = next;
   else cachedEntries.push(next);
   if (event === "change" || event === "add") dropCache(relPath);
+  touchSearchIndex(relPath, "upsert");
 }
 
 // LRU content cache helpers
@@ -335,10 +399,10 @@ async function rewriteLinks(oldBase, newBase) {
 }
 
 // ---------------------------------------------------------------------------
-// Search (PRD FR-08) — simple content+filename search over the cached index.
-// Placeholder for the SQLite FTS engine (ADR-005); API-compatible.
+// Search (PRD FR-08). A ready FTS index answers the query. A missing index
+// walks note files so an empty database does not crash.
 // ---------------------------------------------------------------------------
-async function searchNotes(query, opts = {}) {
+async function searchNotesOnDisk(query, opts = {}) {
   const q = String(query || "").trim();
   const caseSensitive = Boolean(opts.caseSensitive);
   const regex = Boolean(opts.regex);
@@ -381,6 +445,56 @@ async function searchNotes(query, opts = {}) {
     if (results.length >= MAX_SEARCH_RESULTS) break;
   }
   return results;
+}
+
+async function previewVaultReplace(find) {
+  const needle = String(find ?? "");
+  if (!needle) return [];
+  const hits = [];
+  for (const entry of cachedEntries) {
+    if (entry.isDir || !entry.name.endsWith(".md")) continue;
+    const body = (await readNote(entry.relPath)) || "";
+    if (!body.includes(needle)) continue;
+    hits.push(describeHit(entry.relPath, entry.name, body, needle));
+  }
+  return hits;
+}
+
+async function applyVaultReplace(find, replace, paths) {
+  const needle = String(find ?? "");
+  if (!needle) return [];
+  const next = String(replace ?? "");
+  const allowed = new Set(Array.isArray(paths) ? paths.map((item) => String(item)) : []);
+  const written = [];
+  for (const relPath of allowed) {
+    const safe = assertRelPath(relPath);
+    const body = await readNote(safe);
+    if (typeof body !== "string" || !body.includes(needle)) continue;
+    const content = replaceLiteral(body, needle, next);
+    await writeFileAtomic(safe, content);
+    written.push({ relPath: safe, content });
+  }
+  return written;
+}
+
+async function searchNotes(query, opts = {}) {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  if (opts.regex) {
+    try {
+      new RegExp(q, opts.caseSensitive ? "" : "i");
+    } catch {
+      return [{ error: "Invalid regular expression" }];
+    }
+  }
+  if (searchIndex && searchIndex.isReady()) {
+    try {
+      return searchIndex.search(q, opts);
+    } catch {
+      return searchNotesOnDisk(query, opts);
+    }
+  }
+  return searchNotesOnDisk(query, opts);
 }
 
 // ---------------------------------------------------------------------------
@@ -454,6 +568,7 @@ function registerIpc() {
     const watcherStart = monotonicNow();
     startWatcher();
     const watcherMs = elapsedMs(watcherStart);
+    syncSearchIndex();
     const fileCount = cachedEntries.filter((e) => !e.isDir).length;
     console.info(
       formatVaultOpenTiming({
@@ -530,12 +645,14 @@ function registerIpc() {
       linkCount = await rewriteLinks(oldBase, newBase);
     }
     await refreshIndex();
+    syncSearchIndex();
     return { rewritten: linkCount };
   });
 
   ipcMain.handle("fs:trash", async (_e, relPath) => {
     await trashPath(assertRelPath(relPath));
     await refreshIndex();
+    syncSearchIndex();
     return true;
   });
 
@@ -556,6 +673,25 @@ function registerIpc() {
   });
 
   ipcMain.handle("search:notes", async (_e, query, opts) => searchNotes(query, opts));
+  ipcMain.handle("replace:preview", async (_e, find) => previewVaultReplace(find));
+  ipcMain.handle("replace:apply", async (_e, find, replace, paths) =>
+    applyVaultReplace(find, replace, paths),
+  );
+  ipcMain.handle("search:files", async (_e, query) => {
+    const q = String(query ?? "");
+    if (searchIndex && searchIndex.isReady()) return searchIndex.matchFiles(q);
+    const needle = q.trim().toLowerCase();
+    return cachedEntries
+      .filter((entry) => !entry.isDir && entry.name.endsWith(".md"))
+      .filter(
+        (entry) =>
+          !needle ||
+          entry.name.toLowerCase().includes(needle) ||
+          entry.relPath.toLowerCase().includes(needle),
+      )
+      .slice(0, 50)
+      .map((entry) => ({ relPath: entry.relPath, name: entry.name }));
+  });
 
   ipcMain.handle("export:html", async (_e, payload) => {
     const body = payload && typeof payload === "object" ? payload : {};
@@ -674,6 +810,10 @@ async function closeVaultInternal() {
   cachedEntries = [];
   contentCache = new Map();
   contentCacheOrder = [];
+  if (searchIndex) {
+    searchIndex.close();
+    searchIndex = null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -804,6 +944,10 @@ module.exports = {
   noteCacheContent,
   readNote,
   refreshIndex,
+  applyVaultReplace,
+  previewVaultReplace,
+  searchNotes,
   startWatcher,
+  syncSearchIndex,
   useVault,
 };

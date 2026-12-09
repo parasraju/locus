@@ -33,6 +33,7 @@ const locus = {
   },
   search: {
     notes: (query, opts) => ipcRenderer.invoke("search:notes", query, opts),
+    files: (query) => ipcRenderer.invoke("search:files", query),
   },
   export: {
     html: (payload) => ipcRenderer.invoke("export:html", payload),
@@ -45,6 +46,10 @@ const locus = {
     plan: (sourcePath) => ipcRenderer.invoke("import:plan", sourcePath),
     apply: () => ipcRenderer.invoke("import:apply"),
     cancel: () => ipcRenderer.invoke("import:cancel"),
+  },
+  replace: {
+    preview: (find) => ipcRenderer.invoke("replace:preview", find),
+    apply: (find, replace, paths) => ipcRenderer.invoke("replace:apply", find, replace, paths),
   },
   on: {
     fsChanged: (cb) => {

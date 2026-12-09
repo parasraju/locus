@@ -1,4 +1,4 @@
-import type { FlatEntry, SearchResult, Settings, Theme, TrashedItem } from "./types";
+import type { FlatEntry, ReplaceHit, SearchResult, Settings, Theme, TrashedItem } from "./types";
 
 interface LocusApi {
   settings: {
@@ -29,6 +29,7 @@ interface LocusApi {
   };
   search: {
     notes: (query: string, opts?: { caseSensitive?: boolean; regex?: boolean; folder?: string }) => Promise<SearchResult[]>;
+    files: (query: string) => Promise<Array<{ relPath: string; name: string }>>;
   };
   export: {
     html: (payload: { html: string; defaultName: string }) => Promise<{ written: boolean; filePath?: string }>;
@@ -46,6 +47,10 @@ interface LocusApi {
     }>;
     apply: () => Promise<{ copied: number; skipped: string[] }>;
     cancel: () => Promise<boolean>;
+  };
+  replace: {
+    preview: (find: string) => Promise<ReplaceHit[]>;
+    apply: (find: string, replace: string, paths: string[]) => Promise<Array<{ relPath: string; content: string }>>;
   };
   on: {
     fsChanged: (cb: () => void) => () => void;

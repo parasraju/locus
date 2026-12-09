@@ -14,7 +14,8 @@
     "start": "electron .",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
-    "test:electron": "LOCUS_ELECTRON_TEST=1 node --test test/electronApp.test.mjs",
+    "test:electron": "node scripts/rebuild-native.mjs && LOCUS_ELECTRON_TEST=1 node --test test/electronApp.test.mjs",
+    "postinstall": "node scripts/rebuild-native.mjs",
     "perf": "node scripts/perf.mjs",
     "dist": "npm run build && electron-builder --win --publish never",
     "dist:mac": "npm run build && electron-builder --mac dmg --publish never"
@@ -30,6 +31,7 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/source-serif-4": "^5.3.0",
+    "better-sqlite3": "11.10.0",
     "chokidar": "^3.6.0",
     "hast-util-sanitize": "^5.0.2",
     "katex": "^0.16.21",
@@ -64,11 +66,15 @@
     "directories": {
       "output": "release"
     },
+    "npmRebuild": true,
     "files": [
       "dist/**",
       "electron/**",
       "package.json",
       "src/assets/icon.png"
+    ],
+    "asarUnpack": [
+      "**/node_modules/better-sqlite3/**"
     ],
     "win": {
       "target": [
