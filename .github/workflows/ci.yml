@@ -30,3 +30,23 @@ jobs:
           sudo apt-get install -y xvfb libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libgtk-3-0
           sudo apt-get install -y libasound2t64 || sudo apt-get install -y libasound2
       - run: npm run test:electron
+
+  check-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install
+        timeout-minutes: 10
+        run: npm ci
+      - name: Test
+        timeout-minutes: 10
+        run: npm test

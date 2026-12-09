@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
@@ -9,36 +8,10 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { moveToTrash } from "../electron/trash.cjs";
+import { chromePath } from "./browserFixture.mjs";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const artifacts = "/opt/cursor/artifacts";
-
-function chromePath() {
-  const programFiles = process.env.PROGRAMFILES;
-  const programFilesX86 = process.env["PROGRAMFILES(X86)"];
-  const localAppData = process.env.LOCALAPPDATA;
-  const candidates = [
-    process.env.CHROME_PATH,
-    "/usr/local/bin/google-chrome",
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-    programFiles && path.join(programFiles, "Google", "Chrome", "Application", "chrome.exe"),
-    programFilesX86 && path.join(programFilesX86, "Google", "Chrome", "Application", "chrome.exe"),
-    localAppData && path.join(localAppData, "Google", "Chrome", "Application", "chrome.exe"),
-  ].filter(Boolean);
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue;
-    try {
-      execFileSync(candidate, ["--version"], { stdio: "ignore" });
-      return candidate;
-    } catch {
-      /* try the next one */
-    }
-  }
-  throw new Error("Chrome is not installed");
-}
 
 async function writeRel(root, rel, text) {
   const full = path.join(root, ...rel.split("/"));
@@ -139,21 +112,22 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
     server: { host: "127.0.0.1", port: 5199, strictPort: false },
     logLevel: "error",
   });
-  await server.listen();
-  const url = server.resolvedUrls?.local?.[0];
-  assert.ok(url, "vite did not report a local url");
-
-  const browser = await chromium.launch({
-    executablePath: chromePath(),
-    headless: true,
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
-  });
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-  const pageErrors = [];
-  page.on("pageerror", (error) => pageErrors.push(String(error)));
-  page.on("dialog", (dialog) => dialog.accept());
-
+  let browser;
   try {
+    await server.listen();
+    const url = server.resolvedUrls?.local?.[0];
+    assert.ok(url, "vite did not report a local url");
+
+    browser = await chromium.launch({
+      executablePath: chromePath(),
+      headless: true,
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(String(error)));
+    page.on("dialog", (dialog) => dialog.accept());
+
     await page.exposeFunction("__locus", async (op, payload) => {
       if (op === "settings.get") {
         return settings[payload.key] === undefined ? payload.fallback : settings[payload.key];
@@ -580,7 +554,7 @@ test("renderer smoke: edit, preview, links, tasks, trash, focus, motion", { time
 
     assert.deepEqual(pageErrors, []);
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     await server.close();
     await fsp.rm(root, { recursive: true, force: true });
   }

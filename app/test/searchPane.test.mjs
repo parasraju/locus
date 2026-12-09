@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -9,33 +7,13 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
+import { chromePath } from "./browserFixture.mjs";
 
 const require = createRequire(import.meta.url);
 const { titleOf } = require("../electron/noteTitle.cjs");
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const artifacts = "/opt/cursor/artifacts";
-
-function chromePath() {
-  const candidates = [
-    process.env.CHROME_PATH,
-    "/usr/local/bin/google-chrome",
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ].filter(Boolean);
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue;
-    try {
-      execFileSync(candidate, ["--version"], { stdio: "ignore" });
-      return candidate;
-    } catch {
-      /* try the next one */
-    }
-  }
-  throw new Error("Chrome is not installed");
-}
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -137,20 +115,21 @@ test("vault search pane", { timeout: 120_000 }, async () => {
     server: { host: "127.0.0.1", port: 5211, strictPort: false },
     logLevel: "error",
   });
-  await server.listen();
-  const url = server.resolvedUrls?.local?.[0];
-  assert.ok(url, "vite did not report a local url");
-
-  const browser = await chromium.launch({
-    executablePath: chromePath(),
-    headless: true,
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
-  });
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-  const pageErrors = [];
-  page.on("pageerror", (error) => pageErrors.push(String(error)));
-
+  let browser;
   try {
+    await server.listen();
+    const url = server.resolvedUrls?.local?.[0];
+    assert.ok(url, "vite did not report a local url");
+
+    browser = await chromium.launch({
+      executablePath: chromePath(),
+      headless: true,
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    const pageErrors = [];
+    page.on("pageerror", (error) => pageErrors.push(String(error)));
+
     await page.exposeFunction("__locus", async (op, payload) => {
       if (op === "settings.get") {
         return settings[payload.key] === undefined ? payload.fallback : settings[payload.key];
@@ -296,7 +275,7 @@ test("vault search pane", { timeout: 120_000 }, async () => {
 
     assert.deepEqual(pageErrors, []);
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     await server.close();
     await fsp.rm(root, { recursive: true, force: true });
   }

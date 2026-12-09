@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,29 +6,11 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
+import { chromePath } from "./browserFixture.mjs";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const find = "[[documentation]]";
 const replacement = "#documentation";
-
-function chromePath() {
-  const candidates = [
-    process.env.CHROME_PATH,
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/chromium",
-  ].filter(Boolean);
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue;
-    try {
-      execFileSync(candidate, ["--version"], { stdio: "ignore" });
-      return candidate;
-    } catch {
-      /* try the next one */
-    }
-  }
-  throw new Error("Chrome is not installed");
-}
 
 async function writeRel(root, rel, text) {
   const full = path.join(root, ...rel.split("/"));
@@ -63,18 +43,19 @@ test("replace preview writes nothing until confirm and updates the open note", {
     server: { host: "127.0.0.1", strictPort: false },
     logLevel: "error",
   });
-  await server.listen();
-  const url = server.resolvedUrls?.local?.[0];
-  assert.ok(url);
-
-  const browser = await chromium.launch({
-    executablePath: chromePath(),
-    headless: true,
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
-  });
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-
+  let browser;
   try {
+    await server.listen();
+    const url = server.resolvedUrls?.local?.[0];
+    assert.ok(url);
+
+    browser = await chromium.launch({
+      executablePath: chromePath(),
+      headless: true,
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+
     await page.exposeFunction("__locus", async (op, payload) => {
       if (op === "settings.get") return settings[payload.key] === undefined ? payload.fallback : settings[payload.key];
       if (op === "settings.set") {
@@ -231,7 +212,7 @@ test("replace preview writes nothing until confirm and updates the open note", {
     );
     await page.locator(".cm-content").getByText(replacement).waitFor();
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     await server.close();
     await fsp.rm(root, { recursive: true, force: true });
   }
