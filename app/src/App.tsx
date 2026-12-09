@@ -40,6 +40,7 @@ import { Toolbar } from "./components/Toolbar";
 import { PromptModal, type PromptRequest } from "./components/PromptModal";
 import { ChoiceList, type ChoiceRequest } from "./components/ChoiceList";
 import { DailyNoteSettings } from "./components/DailyNoteSettings";
+import { ReplaceDialog } from "./components/ReplaceDialog";
 import { AssistantPanel } from "./components/AssistantPanel";
 import { EmptyState } from "./components/EmptyState";
 import { WhatsNewPanel } from "./components/WhatsNewPanel";
@@ -90,6 +91,7 @@ export default function App() {
   const tagCache = useRef(new Map<string, { mtime: number; content: string }>());
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [whatsNew, setWhatsNew] = useState<string | null>(null);
+  const [replaceOpen, setReplaceOpen] = useState(false);
   const [toolbarHover, setToolbarHover] = useState(false);
   const [toolbarTyping, setToolbarTyping] = useState(false);
   const [toolbarFocusWithin, setToolbarFocusWithin] = useState(false);
@@ -238,6 +240,7 @@ export default function App() {
     setFiles([]);
     setTabs([]);
     setSearchOpen(false);
+    setReplaceOpen(false);
     setActiveRel(null);
     setContent("");
     contentRef.current = "";
@@ -864,6 +867,21 @@ export default function App() {
     setSearchFocus((n) => n + 1);
   }
 
+  async function applyReplaceInVault(find: string, replaceWith: string, paths: string[]) {
+    const written = await api().replace.apply(find, replaceWith, paths);
+    const active = activeRelRef.current;
+    const next = written.find((file) => file.relPath === active);
+    if (!next) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    saveEpoch.current += 1;
+    contentRef.current = next.content;
+    setContent(next.content);
+    setDirty(false);
+    dirtyRef.current = false;
+    setTabs((prev) => prev.map((tab) => (tab.relPath === active ? { ...tab, dirty: false } : tab)));
+  }
+
   const commands: Command[] = useMemo(
     () => [
       { id: "open-note", title: "Open note…", category: "File", run: () => setPaletteMode("files") },
@@ -873,6 +891,16 @@ export default function App() {
         category: "Search",
         hint: "Ctrl+Shift+F",
         run: () => openVaultSearch(),
+      },
+      {
+        id: "replace-vault",
+        title: "Replace in vault",
+        category: "Search",
+        run: () => {
+          if (!vaultOpenRef.current) return;
+          setPaletteOpen(false);
+          setReplaceOpen(true);
+        },
       },
       { id: "new-note", title: "New note", category: "File", hint: "Ctrl+N", run: () => newNote() },
       {
@@ -1247,6 +1275,12 @@ export default function App() {
       />
 
       {whatsNew ? <WhatsNewPanel version={pkg.version} body={whatsNew} onClose={dismissWhatsNew} /> : null}
+      <ReplaceDialog
+        open={replaceOpen}
+        onClose={() => setReplaceOpen(false)}
+        onPreview={(find) => api().replace.preview(find)}
+        onApply={applyReplaceInVault}
+      />
 
       <div className="pointer-events-none fixed bottom-8 right-4 z-50 flex flex-col gap-2">
         {toasts.map((t) => (

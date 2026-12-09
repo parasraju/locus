@@ -47,6 +47,10 @@ const locus = {
     apply: () => ipcRenderer.invoke("import:apply"),
     cancel: () => ipcRenderer.invoke("import:cancel"),
   },
+  replace: {
+    preview: (find) => ipcRenderer.invoke("replace:preview", find),
+    apply: (find, replace, paths) => ipcRenderer.invoke("replace:apply", find, replace, paths),
+  },
   on: {
     fsChanged: (cb) => {
       const listener = () => cb();

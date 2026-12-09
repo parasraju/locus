@@ -20,6 +20,7 @@ const { exportDefaultName, writeChosenFile, writePdfFile } = require("./exportFi
 const { planMarkdownImport, applyMarkdownImport } = require("./importFolder.cjs");
 const { readFirstText } = require("./changelog.cjs");
 const { INDEX_FILE_NAME, openSearchIndex } = require("./ftsIndex.cjs");
+const { describeHit, replaceLiteral } = require("./replaceVault.cjs");
 
 const IS_DEV = Boolean(process.env.VITE_DEV_SERVER_URL);
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || "http://localhost:5173";
@@ -446,6 +447,36 @@ async function searchNotesOnDisk(query, opts = {}) {
   return results;
 }
 
+async function previewVaultReplace(find) {
+  const needle = String(find ?? "");
+  if (!needle) return [];
+  const hits = [];
+  for (const entry of cachedEntries) {
+    if (entry.isDir || !entry.name.endsWith(".md")) continue;
+    const body = (await readNote(entry.relPath)) || "";
+    if (!body.includes(needle)) continue;
+    hits.push(describeHit(entry.relPath, entry.name, body, needle));
+  }
+  return hits;
+}
+
+async function applyVaultReplace(find, replace, paths) {
+  const needle = String(find ?? "");
+  if (!needle) return [];
+  const next = String(replace ?? "");
+  const allowed = new Set(Array.isArray(paths) ? paths.map((item) => String(item)) : []);
+  const written = [];
+  for (const relPath of allowed) {
+    const safe = assertRelPath(relPath);
+    const body = await readNote(safe);
+    if (typeof body !== "string" || !body.includes(needle)) continue;
+    const content = replaceLiteral(body, needle, next);
+    await writeFileAtomic(safe, content);
+    written.push({ relPath: safe, content });
+  }
+  return written;
+}
+
 async function searchNotes(query, opts = {}) {
   const q = String(query || "").trim();
   if (!q) return [];
@@ -642,6 +673,10 @@ function registerIpc() {
   });
 
   ipcMain.handle("search:notes", async (_e, query, opts) => searchNotes(query, opts));
+  ipcMain.handle("replace:preview", async (_e, find) => previewVaultReplace(find));
+  ipcMain.handle("replace:apply", async (_e, find, replace, paths) =>
+    applyVaultReplace(find, replace, paths),
+  );
   ipcMain.handle("search:files", async (_e, query) => {
     const q = String(query ?? "");
     if (searchIndex && searchIndex.isReady()) return searchIndex.matchFiles(q);
@@ -909,6 +944,8 @@ module.exports = {
   noteCacheContent,
   readNote,
   refreshIndex,
+  applyVaultReplace,
+  previewVaultReplace,
   searchNotes,
   startWatcher,
   syncSearchIndex,

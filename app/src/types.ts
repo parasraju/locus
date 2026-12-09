@@ -12,6 +12,13 @@ export interface TrashedItem {
   date: string;
 }
 
+export interface ReplaceHit {
+  relPath: string;
+  title: string;
+  snippet: string;
+  count: number;
+}
+
 export interface SearchResult {
   relPath: string;
   title: string;
