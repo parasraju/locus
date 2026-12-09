@@ -13,6 +13,7 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,13 +38,23 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install, test, and package
+      - name: Install
         if: steps.version.outputs.exists == 'false'
+        timeout-minutes: 10
         working-directory: app
-        run: |
-          npm ci
-          npm test
-          npm run dist
+        run: npm ci
+
+      - name: Test
+        if: steps.version.outputs.exists == 'false'
+        timeout-minutes: 10
+        working-directory: app
+        run: npm test
+
+      - name: Package
+        if: steps.version.outputs.exists == 'false'
+        timeout-minutes: 15
+        working-directory: app
+        run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 

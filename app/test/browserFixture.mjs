@@ -27,35 +27,8 @@ export function chromePath(env = process.env) {
       execFileSync(candidate, ["--version"], { stdio: "ignore" });
       return candidate;
     } catch {
-      /* try the next one */
+      continue;
     }
   }
   throw new Error("Chrome is not installed");
-}
-
-export async function withServer(server, run) {
-  try {
-    return await run();
-  } finally {
-    await closeServer(server);
-  }
-}
-
-async function closeServer(server) {
-  await new Promise((resolve, reject) => {
-    let settled = false;
-    const finish = (error) => {
-      if (settled) return;
-      settled = true;
-      if (error && error.code !== "ERR_SERVER_NOT_RUNNING") reject(error);
-      else resolve();
-    };
-    try {
-      const result = server.close(finish);
-      if (result && typeof result.then === "function") result.then(() => finish(), finish);
-      else if (result === undefined) finish();
-    } catch (error) {
-      finish(error);
-    }
-  });
 }

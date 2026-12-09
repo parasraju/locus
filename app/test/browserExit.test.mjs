@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { chromeCandidates, withServer } from "./browserFixture.mjs";
+import { chromeCandidates } from "./browserFixture.mjs";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(dir, "..");
@@ -19,20 +19,6 @@ test("Chrome lookup includes the Windows install paths", () => {
   assert.ok(candidates.includes(path.join(env.PROGRAMFILES, "Google", "Chrome", "Application", "chrome.exe")));
   assert.ok(candidates.includes(path.join(env["PROGRAMFILES(X86)"], "Google", "Chrome", "Application", "chrome.exe")));
   assert.ok(candidates.includes(path.join(env.LOCALAPPDATA, "Google", "Chrome", "Application", "chrome.exe")));
-});
-
-test("withServer closes the server when the browser cannot start", async () => {
-  let closed = false;
-  await assert.rejects(
-    withServer(
-      { async close() { closed = true; } },
-      async () => {
-        throw new Error("Chrome is not installed");
-      },
-    ),
-    /Chrome is not installed/,
-  );
-  assert.equal(closed, true);
 });
 
 function stop(child) {

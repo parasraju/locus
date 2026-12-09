@@ -43,18 +43,19 @@ test("replace preview writes nothing until confirm and updates the open note", {
     server: { host: "127.0.0.1", strictPort: false },
     logLevel: "error",
   });
-  await server.listen();
-  const url = server.resolvedUrls?.local?.[0];
-  assert.ok(url);
-
-  const browser = await chromium.launch({
-    executablePath: chromePath(),
-    headless: true,
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
-  });
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-
+  let browser;
   try {
+    await server.listen();
+    const url = server.resolvedUrls?.local?.[0];
+    assert.ok(url);
+
+    browser = await chromium.launch({
+      executablePath: chromePath(),
+      headless: true,
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    });
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+
     await page.exposeFunction("__locus", async (op, payload) => {
       if (op === "settings.get") return settings[payload.key] === undefined ? payload.fallback : settings[payload.key];
       if (op === "settings.set") {
@@ -211,7 +212,7 @@ test("replace preview writes nothing until confirm and updates the open note", {
     );
     await page.locator(".cm-content").getByText(replacement).waitFor();
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
     await server.close();
     await fsp.rm(root, { recursive: true, force: true });
   }
