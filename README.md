@@ -24,17 +24,13 @@ Local-first Markdown notes. Each note is a `.md` file on your computer.
 
 ## What's new
 
-The latest release is 0.2.0 (2026-11-28). These changes landed after that release.
-
-- The sidebar filter hides a file whose name does not contain the query. A folder stays when its own name matches, or when a file inside it matches ([#27](https://github.com/parasraju/locus/pull/27)).
-- The preview reuses a Markdown block when its source did not change ([#30](https://github.com/parasraju/locus/pull/30)).
-- [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) covers the unsigned Windows build, the sidebar filter, skipped folders, and slow saves ([#29](https://github.com/parasraju/locus/pull/29)).
+The latest release is 1.0.0 (2026-12-09). It adds templates, daily notes, tags, trash restore, vault search, export and import, and Settings.
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Download
 
-The latest release is 0.2.0. It includes a Windows installer and a portable `.exe`. Both are on the [Releases page](https://github.com/parasraju/locus/releases). The landing page is [site/index.html](site/index.html).
+The latest release is 1.0.0. It includes a Windows installer and a portable `.exe`. Both are on the [Releases page](https://github.com/parasraju/locus/releases). The landing page is [site/index.html](site/index.html).
 
 ## Set up, run, and test
 

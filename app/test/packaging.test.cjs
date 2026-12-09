@@ -11,7 +11,7 @@ const repoRoot = path.resolve(appRoot, "..");
 test("dist:mac builds a DMG and leaves the Windows dist script and release workflow alone", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(appRoot, "package.json"), "utf8"));
   const release = fs.readFileSync(path.join(repoRoot, ".github/workflows/release.yml"), "utf8");
-  assert.equal(pkg.version, "0.2.0");
+  assert.equal(pkg.version, "1.0.0");
   assert.equal(pkg.productName, "Locus");
   assert.match(pkg.scripts.dist, /electron-builder --win --publish never/);
   assert.match(pkg.scripts["dist:mac"], /electron-builder --mac dmg --publish never/);

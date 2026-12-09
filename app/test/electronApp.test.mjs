@@ -88,7 +88,9 @@ test("electron app: save and search go through the preload", {
 
     const whatsNew = page.getByRole("dialog", { name: "What's new" });
     await whatsNew.waitFor();
-    assert.match(await whatsNew.innerText(), /## \[0\.2\.0\]/);
+    const pkg = JSON.parse(await fsp.readFile(path.join(appRoot, "package.json"), "utf8"));
+    const version = String(pkg.version).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(await whatsNew.innerText(), new RegExp(`## \\[${version}\\]`));
     await whatsNew.getByRole("button", { name: "Close" }).click();
     await whatsNew.waitFor({ state: "hidden" });
 
