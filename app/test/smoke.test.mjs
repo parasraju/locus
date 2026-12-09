@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
@@ -9,36 +8,10 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { moveToTrash } from "../electron/trash.cjs";
+import { chromePath } from "./browserFixture.mjs";
 
 const appRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const artifacts = "/opt/cursor/artifacts";
-
-function chromePath() {
-  const programFiles = process.env.PROGRAMFILES;
-  const programFilesX86 = process.env["PROGRAMFILES(X86)"];
-  const localAppData = process.env.LOCALAPPDATA;
-  const candidates = [
-    process.env.CHROME_PATH,
-    "/usr/local/bin/google-chrome",
-    "/usr/bin/google-chrome",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-    programFiles && path.join(programFiles, "Google", "Chrome", "Application", "chrome.exe"),
-    programFilesX86 && path.join(programFilesX86, "Google", "Chrome", "Application", "chrome.exe"),
-    localAppData && path.join(localAppData, "Google", "Chrome", "Application", "chrome.exe"),
-  ].filter(Boolean);
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue;
-    try {
-      execFileSync(candidate, ["--version"], { stdio: "ignore" });
-      return candidate;
-    } catch {
-      /* try the next one */
-    }
-  }
-  throw new Error("Chrome is not installed");
-}
 
 async function writeRel(root, rel, text) {
   const full = path.join(root, ...rel.split("/"));
