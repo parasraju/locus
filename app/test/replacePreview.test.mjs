@@ -182,7 +182,13 @@ test("replace preview writes nothing until confirm and updates the open note", {
     async function openReplace() {
       await page.keyboard.press("Control+KeyP");
       const palette = page.getByRole("dialog", { name: "Command palette" });
-      await palette.getByPlaceholder("Type a command or note name…").fill("Replace in vault");
+      const field = palette.getByPlaceholder("Type a command or note name…");
+      await field.waitFor();
+      await page.waitForFunction(() => {
+        const input = document.querySelector('input[placeholder="Type a command or note name…"]');
+        return input instanceof HTMLInputElement && input.value === "";
+      });
+      await field.fill("Replace in vault");
       await palette.getByText("Replace in vault", { exact: true }).waitFor();
       await page.keyboard.press("Enter");
       await page.getByRole("dialog", { name: "Replace in vault" }).waitFor();
