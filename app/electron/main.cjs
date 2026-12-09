@@ -13,6 +13,8 @@ const path = require("node:path");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const chokidar = require("chokidar");
+const { vaultErrorMessage } = require("./vaultError.cjs");
+const { writeSampleVault } = require("./sampleVault.cjs");
 const { listTrash, moveToTrash, parseTrashRel, restoreFromTrash } = require("./trash.cjs");
 const { titleOf } = require("./noteTitle.cjs");
 const { applySavedHeadings } = require("./headingLinks.cjs");
@@ -138,6 +140,21 @@ function isIgnored(name) {
   return IGNORED_DIRS.has(name);
 }
 
+async function noteTitleAt(full, name) {
+  if (!String(name).toLowerCase().endsWith(".md")) return undefined;
+  let handle;
+  try {
+    handle = await fsp.open(full, "r");
+    const buf = Buffer.alloc(8192);
+    const { bytesRead } = await handle.read(buf, 0, buf.length, 0);
+    return titleOf(buf.toString("utf8", 0, bytesRead), name);
+  } catch {
+    return titleOf("", name);
+  } finally {
+    if (handle) await handle.close();
+  }
+}
+
 async function walkVault(root) {
   const out = [];
   const stack = [root];
@@ -168,13 +185,16 @@ async function walkVault(root) {
         } catch {
           continue;
         }
-        out.push({
+        const file = {
           relPath,
           name: entry.name,
           isDir: false,
           size: stat.size,
           mtime: stat.mtimeMs,
-        });
+        };
+        const title = await noteTitleAt(full, entry.name);
+        if (title) file.title = title;
+        out.push(file);
       }
     }
   }
@@ -309,6 +329,8 @@ async function applyIndexEvent(event, absPath) {
   }
 
   const next = { relPath, name, isDir: false, size: stat.size, mtime: stat.mtimeMs };
+  const title = await noteTitleAt(absPath, name);
+  if (title) next.title = title;
   const index = cachedEntries.findIndex((entry) => entry.relPath === relPath);
   if (index >= 0) cachedEntries[index] = next;
   else cachedEntries.push(next);
@@ -531,7 +553,20 @@ function registerIpc() {
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
   });
 
+  ipcMain.handle("vault:seedSample", async (_e, folder) => {
+    try {
+      const dir = path.resolve(assertString(folder, "folder"));
+      const stat = await fsp.stat(dir);
+      if (!stat.isDirectory()) throw new Error("Not a folder");
+      await writeSampleVault(dir);
+      return dir;
+    } catch (err) {
+      throw new Error(vaultErrorMessage(err));
+    }
+  });
+
   ipcMain.handle("vault:create", async (_e, parentPath, name) => {
+    try {
     const safeParent = assertString(parentPath, "parentPath");
     const cleaned = ensureSafeName(assertString(name, "name"));
     const dir = path.join(safeParent, cleaned);
@@ -546,9 +581,13 @@ function registerIpc() {
       );
     }
     return dir;
+    } catch (err) {
+      throw new Error(vaultErrorMessage(err));
+    }
   });
 
   ipcMain.handle("vault:open", async (_e, vaultPath) => {
+    try {
     const openStart = monotonicNow();
     const resolved = path.resolve(assertString(vaultPath, "vaultPath"));
     const stat = await fsp.stat(resolved);
@@ -581,6 +620,9 @@ function registerIpc() {
       }),
     );
     return { path: resolved, count: fileCount };
+    } catch (err) {
+      throw new Error(vaultErrorMessage(err));
+    }
   });
 
   ipcMain.handle("vault:close", async () => {

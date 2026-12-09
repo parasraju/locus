@@ -58,7 +58,7 @@ export function AssistantPanel({ title, content, onClose }: AssistantPanelProps)
         <Sparkles size={14} className="text-locus-accent" />
         <span className="flex-1 truncate text-locus-ui font-semibold text-locus-ink">Assistant</span>
         <span className="text-locus-caption text-locus-ink-muted">local</span>
-        <button className="text-locus-ink-muted hover:text-locus-ink" onClick={onClose} aria-label="Close assistant">
+        <button className="text-locus-ink-muted hover:text-locus-ink" onClick={onClose} aria-label="Close assistant" title="Close assistant">
           <X size={14} />
         </button>
       </div>

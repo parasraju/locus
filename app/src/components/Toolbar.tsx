@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ToolbarFormat } from "../lib/formatActions";
+import { currentModPlatform, shortcutLabel } from "../lib/modKey";
 import {
   Search,
   Undo2,
@@ -66,6 +67,7 @@ export function Toolbar({
   onAssistant: () => void;
   onPalette: () => void;
 }) {
+  const mod = (chord: string) => shortcutLabel(chord, currentModPlatform());
   return (
     <div
       className={`relative z-30 flex justify-center transition-opacity duration-200 ${
@@ -75,13 +77,13 @@ export function Toolbar({
       }`}
     >
       <div className="my-2 flex items-center gap-1 rounded-locus-lg border border-locus-border bg-locus-surface px-1 py-1">
-        <ToolButton label="Search (Ctrl+Shift+F)" onClick={onSearch}>
+        <ToolButton label={`Search (${mod("Mod+Shift+F")})`} onClick={onSearch}>
           <Search size={15} />
         </ToolButton>
-        <ToolButton label="Undo (Ctrl+Z)" onClick={() => onFormat("undo")}>
+        <ToolButton label={`Undo (${mod("Mod+Z")})`} onClick={() => onFormat("undo")}>
           <Undo2 size={15} />
         </ToolButton>
-        <ToolButton label="Redo (Ctrl+Shift+Z)" onClick={() => onFormat("redo")}>
+        <ToolButton label={`Redo (${mod("Mod+Shift+Z")})`} onClick={() => onFormat("redo")}>
           <Redo2 size={15} />
         </ToolButton>
         <GroupDivider />
@@ -99,10 +101,10 @@ export function Toolbar({
           <Heading3 size={16} />
         </ToolButton>
         <GroupDivider />
-        <ToolButton label="Bold (Ctrl+B)" onClick={() => onFormat("bold")}>
+        <ToolButton label={`Bold (${mod("Mod+B")})`} onClick={() => onFormat("bold")}>
           <Bold size={15} />
         </ToolButton>
-        <ToolButton label="Italic (Ctrl+I)" onClick={() => onFormat("italic")}>
+        <ToolButton label={`Italic (${mod("Mod+I")})`} onClick={() => onFormat("italic")}>
           <Italic size={15} />
         </ToolButton>
         <ToolButton label="Underline" onClick={() => onFormat("underline")}>
@@ -137,7 +139,7 @@ export function Toolbar({
           <Image size={15} />
         </ToolButton>
         <GroupDivider />
-        <ToolButton label="Command palette (Ctrl+P)" onClick={onPalette}>
+        <ToolButton label={`Command palette (${mod("Mod+P")})`} onClick={onPalette}>
           <Command size={15} />
         </ToolButton>
       </div>

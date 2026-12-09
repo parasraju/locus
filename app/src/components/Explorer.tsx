@@ -5,7 +5,9 @@ import { matchesFilename, visibleRelPaths, type FilterNode } from "../lib/explor
 import { visibleRelPathsForTag, type TagNode } from "../lib/tags";
 import { folderRevealPaths } from "../lib/wikilinkOpen";
 import { TagTree } from "./TagTree";
-import { formatBytes } from "../lib/format";
+import { explorerRowLabel, formatBytes } from "../lib/format";
+import { EMPTY_FOLDER, EMPTY_FOLDER_ACTION, emptyVaultHint } from "../lib/emptyCopy";
+import { currentModPlatform, modName, shortcutLabel } from "../lib/modKey";
 import icon from "../assets/icon.png";
 import {
   Search,
@@ -28,6 +30,7 @@ interface TreeNode {
   relPath: string;
   name: string;
   isDir: boolean;
+  title?: string;
   size?: number;
   mtime?: number;
   children: Map<string, TreeNode>;
@@ -53,11 +56,15 @@ function buildTree(entries: FlatEntry[]): TreeNode {
           relPath: acc,
           name: parts[i],
           isDir: isLast ? e.isDir : true,
+          title: isLast ? e.title : undefined,
           size: isLast ? e.size : undefined,
           mtime: isLast ? e.mtime : undefined,
           children: new Map(),
         };
         node.children.set(parts[i], child);
+      } else if (isLast) {
+        child.title = e.title;
+        child.isDir = e.isDir;
       }
       node = child;
     }
@@ -103,15 +110,17 @@ interface ExplorerProps {
   tagNotePaths: string[] | null;
   onSelectTag: (path: string | null) => void;
   expandFolder?: { relPath: string; nonce: number } | null;
+  onOpenSettings: () => void;
 }
 
 export function Explorer(props: ExplorerProps) {
+  const newNoteLabel = `New note (${shortcutLabel("Mod+N", currentModPlatform())})`;
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set([""]));
   const [filter, setFilter] = useState("");
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [vaultMenuOpen, setVaultMenuOpen] = useState(false);
 
   useEffect(() => {
     const reveal = props.expandFolder;
@@ -193,6 +202,7 @@ export function Explorer(props: ExplorerProps) {
             className="flex h-5 w-4 items-center justify-center text-locus-ink-muted"
             onClick={() => toggleExpand(node.relPath)}
             aria-label={isOpen ? "Collapse" : "Expand"}
+            title={isOpen ? "Collapse" : "Expand"}
           >
             {node.isDir ? (
               isOpen ? (
@@ -234,7 +244,7 @@ export function Explorer(props: ExplorerProps) {
                 onClick={(e) => e.stopPropagation()}
               />
             ) : (
-              <span className={node.isDir ? "font-medium" : ""}>{node.name}</span>
+              <span className={node.isDir ? "font-medium" : ""}>{explorerRowLabel(node)}</span>
             )}
           </button>
           {!node.isDir && node.size != null && (
@@ -246,6 +256,7 @@ export function Explorer(props: ExplorerProps) {
             className={`invisible shrink-0 text-locus-ink-muted group-hover:visible group-focus-within:visible ${isFav ? "!visible text-locus-warning" : ""}`}
             onClick={() => props.onToggleFavorite(node.relPath)}
             title={isFav ? "Remove favorite" : "Favorite"}
+            aria-label={isFav ? "Remove favorite" : "Favorite"}
           >
             <Star size={13} fill={isFav ? "currentColor" : "none"} />
           </button>
@@ -256,7 +267,7 @@ export function Explorer(props: ExplorerProps) {
               e.stopPropagation();
               setMenuFor(menuFor === node.relPath ? null : node.relPath);
             }}
-            title="Actions"
+            title="Note actions"
           >
             <Plus size={13} className="rotate-45" />
           </button>
@@ -280,6 +291,18 @@ export function Explorer(props: ExplorerProps) {
           </div>
         )}
 
+        {node.isDir && isOpen && children.length === 0 && (
+          <div className="py-1 pr-1" style={{ paddingLeft: (depth + 1) * 16 + 8 }}>
+            <p className="text-locus-meta text-locus-ink-muted">{EMPTY_FOLDER}</p>
+            <button
+              type="button"
+              className="text-locus-meta font-medium text-locus-accent-text"
+              onClick={() => props.onNewNote(node.relPath)}
+            >
+              {EMPTY_FOLDER_ACTION}
+            </button>
+          </div>
+        )}
         {node.isDir && isOpen && children.filter(childVisible).map((c) => renderRow(c, depth + 1))}
       </div>
     );
@@ -296,7 +319,7 @@ export function Explorer(props: ExplorerProps) {
         title={f}
       >
         <Star size={12} className="shrink-0 text-locus-warning" fill="currentColor" />
-        <span className="truncate">{f.split("/").pop()}</span>
+        <span className="truncate">{explorerRowLabel({ isDir: false, name: f.split("/").pop() ?? f, title: props.files.find((file) => file.relPath === f)?.title })}</span>
       </button>
     ));
 
@@ -305,7 +328,7 @@ export function Explorer(props: ExplorerProps) {
       <div className="px-3 pb-2 pt-3">
         <button
           className="flex w-full items-center gap-2 rounded-locus-md px-2 py-2 transition-colors hover:bg-locus-surface-hover"
-          onClick={() => setSettingsOpen((s) => !s)}
+          onClick={() => setVaultMenuOpen((s) => !s)}
         >
           <img
             src={icon}
@@ -326,6 +349,7 @@ export function Explorer(props: ExplorerProps) {
           <input
             className="h-8 w-full rounded-locus-md border border-locus-border bg-locus-surface pl-8 pr-7 text-locus-ui text-locus-ink placeholder:text-locus-ink-muted"
             placeholder="Filter files…"
+            aria-label="Filter files"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
@@ -334,6 +358,7 @@ export function Explorer(props: ExplorerProps) {
               className="absolute right-2 top-1/2 -translate-y-1/2 text-locus-ink-muted hover:text-locus-ink"
               onClick={() => setFilter("")}
               title="Clear filter"
+              aria-label="Clear filter"
             >
               <Plus size={13} className="rotate-45" />
             </button>
@@ -343,7 +368,8 @@ export function Explorer(props: ExplorerProps) {
           <button
             className="flex h-8 items-center justify-center gap-2 rounded-locus-md border border-locus-border bg-locus-surface text-locus-meta font-medium text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
             onClick={() => props.onNewNote("")}
-            title="New note (Ctrl+N)"
+            title={newNoteLabel}
+            aria-label={newNoteLabel}
           >
             <FilePlus2 size={13} /> Note
           </button>
@@ -351,6 +377,7 @@ export function Explorer(props: ExplorerProps) {
             className="flex h-8 items-center justify-center gap-2 rounded-locus-md border border-locus-border bg-locus-surface text-locus-meta font-medium text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
             onClick={() => props.onNewFolder("")}
             title="New folder"
+            aria-label="New folder"
           >
             <FolderPlus size={13} /> Folder
           </button>
@@ -380,7 +407,7 @@ export function Explorer(props: ExplorerProps) {
                 title={f.relPath}
               >
                 <FileText size={12} className="shrink-0 text-locus-ink-muted" />
-                <span className="truncate">{f.relPath}</span>
+                <span className="truncate">{explorerRowLabel(f)}</span>
               </button>
             ))}
           </div>
@@ -417,6 +444,7 @@ export function Explorer(props: ExplorerProps) {
               <FilePlus2 size={20} />
             </div>
             <p className="mt-3 text-locus-ui text-locus-ink-secondary">Vault is empty</p>
+            <p className="mt-1 text-locus-meta text-locus-ink-muted">{emptyVaultHint(modName(currentModPlatform()))}</p>
             <button
               className="mt-2 text-locus-ui font-medium text-locus-accent-text hover:underline"
               onClick={() => props.onNewNote("")}
@@ -430,7 +458,10 @@ export function Explorer(props: ExplorerProps) {
       <div className="border-t border-locus-border p-2">
         <button
           className="flex w-full items-center gap-2 rounded-locus-md px-2 py-2 text-locus-ui text-locus-ink-secondary transition-colors hover:bg-locus-surface-hover hover:text-locus-ink"
-          onClick={() => setSettingsOpen((s) => !s)}
+          onClick={() => {
+            setVaultMenuOpen(false);
+            props.onOpenSettings();
+          }}
         >
           <Settings size={15} className="text-locus-ink-muted" />
           <span className="flex-1 text-left">Settings</span>
@@ -438,13 +469,13 @@ export function Explorer(props: ExplorerProps) {
         </button>
       </div>
 
-      {settingsOpen && (
+      {vaultMenuOpen && (
         <div
           className="absolute bottom-14 left-2 z-30 w-56 locus-anim-pop rounded-locus-lg border border-locus-border bg-locus-surface p-1 shadow-locus-pop"
           onClick={(e) => e.stopPropagation()}
         >
-          <MenuItem label={props.dark ? "Light theme" : "Dark theme"} icon={<Palette size={13} />} onClick={() => { props.onToggleTheme(); setSettingsOpen(false); }} />
-          <MenuItem label="Close vault" icon={<LogOut size={13} />} onClick={() => { props.onCloseVault(); setSettingsOpen(false); }} />
+          <MenuItem label={props.dark ? "Light theme" : "Dark theme"} icon={<Palette size={13} />} onClick={() => { props.onToggleTheme(); setVaultMenuOpen(false); }} />
+          <MenuItem label="Close vault" icon={<LogOut size={13} />} onClick={() => { props.onCloseVault(); setVaultMenuOpen(false); }} />
         </div>
       )}
     </div>

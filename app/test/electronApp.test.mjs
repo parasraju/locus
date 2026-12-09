@@ -92,7 +92,6 @@ test("electron app: save and search go through the preload", {
     await whatsNew.getByRole("button", { name: "Close" }).click();
     await whatsNew.waitFor({ state: "hidden" });
 
-    await page.getByRole("button", { name: root, exact: true }).click();
     await page.locator(".cm-content").waitFor();
 
     const marker = "DISKMARK79";

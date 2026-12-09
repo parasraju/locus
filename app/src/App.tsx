@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { elapsedMs, formatFirstNoteTiming, monotonicNow } from "../electron/startupTiming.js";
 import { api, hasApi } from "./api";
-import type { Command, EditorMode, FlatEntry, Tab, Theme } from "./types";
-import { applyTaskToggle } from "./lib/format";
+import type { Command, EditorMode, FlatEntry, LineWidth, Tab, Theme } from "./types";
+import { applyTaskToggle, explorerRowLabel, titleOf } from "./lib/format";
 import {
   DEFAULT_DAILY_FOLDER,
   DEFAULT_DAILY_PATTERN,
@@ -29,7 +29,13 @@ import { exportStyles, noteExportDocument, renderMermaidSvg } from "./lib/export
 
 const noteExportCss = exportStyles(katexCss);
 import type { ToolbarFormat } from "./lib/formatActions";
+import { currentModPlatform, shortcutLabel } from "./lib/modKey";
+import { matchAppShortcut, type AppShortcutId } from "./lib/shortcuts";
+import { vaultErrorMessage, vaultFailureKind, type VaultFailureKind } from "./lib/vaultError";
+import { applyEditorTypography, chooseVaultFolder, clampEditorFontSize, FONT_SIZE_DEFAULT, LINE_WIDTH_DEFAULT, lineWidthValue, themeValue } from "./lib/settings";
 import { VaultGate } from "./components/VaultGate";
+import { SettingsView } from "./components/SettingsView";
+import { ShortcutsPanel } from "./components/ShortcutsPanel";
 import { Explorer } from "./components/Explorer";
 import { SearchPane } from "./components/SearchPane";
 import { EditorPane, type EditorPaneHandle } from "./components/EditorPane";
@@ -64,6 +70,11 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [noApi, setNoApi] = useState(false);
   const [theme, setTheme] = useState<Theme>("dark");
+  const [fontSize, setFontSize] = useState(FONT_SIZE_DEFAULT);
+  const [lineWidth, setLineWidth] = useState<LineWidth>(LINE_WIDTH_DEFAULT);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsFocusTick, setSettingsFocusTick] = useState(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [vault, setVault] = useState<string | null>(null);
   const [files, setFiles] = useState<FlatEntry[]>([]);
   const [tabs, setTabs] = useState<Tab[]>([]);
@@ -78,6 +89,8 @@ export default function App() {
   const [searchFocus, setSearchFocus] = useState(0);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [vaultError, setVaultError] = useState<{ path: string; message: string; kind: VaultFailureKind } | null>(null);
+  const [firstRun, setFirstRun] = useState(false);
   const [prompt, setPrompt] = useState<PromptRequest | null>(null);
   const [choice, setChoice] = useState<ChoiceRequest | null>(null);
   const [dailyConfig, setDailyConfig] = useState<DailyNoteConfig>({
@@ -97,6 +110,9 @@ export default function App() {
   const [toolbarFocusWithin, setToolbarFocusWithin] = useState(false);
   const editorRef = useRef<EditorPaneHandle | null>(null);
   const vaultOpenRef = useRef(false);
+  const settingsOpenRef = useRef(false);
+  const settingsOpener = useRef<HTMLElement | null>(null);
+  settingsOpenRef.current = settingsOpen;
   const firstNoteRender = useRef<{
     started: ReturnType<typeof monotonicNow>;
     relPath: string;
@@ -131,6 +147,10 @@ export default function App() {
     };
   }, [ready]);
 
+  useEffect(() => {
+    applyEditorTypography(document.documentElement, fontSize, lineWidth);
+  }, [fontSize, lineWidth]);
+
   function dismissWhatsNew() {
     setWhatsNew(null);
     if (hasApi) void api().settings.set("seenChangelogVersion", pkg.version);
@@ -143,11 +163,21 @@ export default function App() {
       return;
     }
     (async () => {
-      const t = (await api().settings.get("theme", "dark")) as Theme;
+      const t = themeValue(await api().settings.get("theme", "dark"));
       setTheme(t);
+      const storedFont = await api().settings.get("editorFontSize", FONT_SIZE_DEFAULT);
+      setFontSize(clampEditorFontSize(storedFont));
+      setLineWidth(lineWidthValue(await api().settings.get("lineWidth", LINE_WIDTH_DEFAULT)));
       const favs = (await api().settings.get("favorites", [])) as string[];
       setFavorites(favs);
+      const seen = Boolean(await api().settings.get("hasOpenedVault", false));
+      const recents = await api().vault.recent();
+      const recentList = Array.isArray(recents) ? recents.filter((item): item is string => typeof item === "string") : [];
+      const returning = seen || recentList.length > 0;
+      setFirstRun(!returning);
       setReady(true);
+      const lastVault = recentList[0];
+      if (returning && lastVault) await openVault(lastVault);
     })();
   }, []);
 
@@ -241,6 +271,8 @@ export default function App() {
     setTabs([]);
     setSearchOpen(false);
     setReplaceOpen(false);
+    setSettingsOpen(false);
+    setShortcutsOpen(false);
     setActiveRel(null);
     setContent("");
     contentRef.current = "";
@@ -251,7 +283,10 @@ export default function App() {
 
   async function openVault(path: string) {
     try {
+      setVaultError(null);
       const res = await api().vault.open(path);
+      setFirstRun(false);
+      if (hasApi) void api().settings.set("hasOpenedVault", true);
       const openedAt = monotonicNow();
       vaultOpenRef.current = true;
       setVault(res.path);
@@ -271,7 +306,9 @@ export default function App() {
       await openNote(note.relPath);
     } catch (e) {
       firstNoteRender.current = null;
-      toast(String((e as Error).message ?? e), "error");
+      const message = vaultErrorMessage(e);
+      setVaultError({ path, message, kind: vaultFailureKind(e) });
+      if (vaultOpenRef.current) toast(message, "error");
     }
   }
 
@@ -432,10 +469,95 @@ export default function App() {
     setTabs((prev) => prev.map((t) => (t.relPath === activeRel ? { ...t, mode: next } : t)));
   }
 
-  function toggleTheme() {
-    const next: Theme = theme === "dark" ? "light" : theme === "light" ? "system" : "dark";
+  function changeTheme(next: Theme) {
     setTheme(next);
     if (hasApi) api().settings.set("theme", next);
+  }
+
+  function changeFontSize(next: number) {
+    const size = clampEditorFontSize(next);
+    setFontSize(size);
+    if (hasApi) api().settings.set("editorFontSize", size);
+  }
+
+  function changeLineWidth(next: LineWidth) {
+    const width = lineWidthValue(next);
+    setLineWidth(width);
+    if (hasApi) api().settings.set("lineWidth", width);
+  }
+
+  function toggleTheme() {
+    const next: Theme = theme === "dark" ? "light" : theme === "light" ? "system" : "dark";
+    changeTheme(next);
+  }
+
+  async function changeVaultFolder() {
+    await chooseVaultFolder({
+      pickFolder: () => api().vault.pickFolder(),
+      openVault: (path) => openVault(path),
+    });
+  }
+
+  function openSettings() {
+    if (!vaultOpenRef.current) return;
+    setShortcutsOpen(false);
+    setPaletteOpen(false);
+    settingsOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSettingsOpen(true);
+    setSettingsFocusTick((n) => n + 1);
+  }
+
+  function closeSettings() {
+    setSettingsOpen(false);
+    const rel = activeRel;
+    const mode = tabs.find((t) => t.relPath === rel)?.mode ?? "source";
+    const opener = settingsOpener.current;
+    requestAnimationFrame(() => {
+      if (!rel) {
+        opener?.focus();
+        return;
+      }
+      if (mode === "reading") editorRef.current?.focusReading();
+      else editorRef.current?.focus();
+    });
+  }
+
+  function openCommandPalette(mode: "commands" | "files") {
+    setSettingsOpen(false);
+    setShortcutsOpen(false);
+    setPaletteMode(mode);
+    setPaletteOpen(true);
+  }
+
+  function openShortcuts() {
+    if (!vaultOpenRef.current) return;
+    setPaletteOpen(false);
+    setSettingsOpen(false);
+    setShortcutsOpen((open) => !open);
+  }
+
+  function runShortcut(id: AppShortcutId) {
+    if (id === "palette") openCommandPalette("commands");
+    else if (id === "open-note") openCommandPalette("files");
+    else if (id === "toggle-sidebar") setShowSidebar((open) => !open);
+    else if (id === "toggle-panel") setShowRight((open) => !open);
+    else if (id === "toggle-theme") toggleTheme();
+    else if (id === "search-vault") openVaultSearch();
+    else if (id === "cycle-mode") cycleMode();
+    else if (id === "save") editorRef.current?.saveNow();
+    else if (id === "new-note") newNote();
+    else if (id === "daily") openDaily();
+    else if (id === "close-tab") {
+      const rel = activeRelRef.current;
+      if (rel) closeTab(rel);
+    } else if (id === "open-settings") {
+      if (settingsOpenRef.current) setSettingsFocusTick((n) => n + 1);
+      else openSettings();
+    } else if (id === "show-shortcuts") openShortcuts();
+    else {
+      const exhaustive: never = id;
+      return exhaustive;
+    }
   }
 
   async function newNote(folder = "") {
@@ -884,7 +1006,7 @@ export default function App() {
 
   const commands: Command[] = useMemo(
     () => [
-      { id: "open-note", title: "Open note…", category: "File", run: () => setPaletteMode("files") },
+      { id: "open-note", title: "Open note…", category: "File", run: () => openCommandPalette("files") },
       {
         id: "search-vault",
         title: "Search in vault",
@@ -956,6 +1078,8 @@ export default function App() {
       { id: "toggle-sidebar", title: "Toggle sidebar", category: "View", hint: "Ctrl+Shift+S", run: () => setShowSidebar((s) => !s) },
       { id: "toggle-panel", title: "Toggle panel", category: "View", hint: "Ctrl+Shift+E", run: () => setShowRight((s) => !s) },
       { id: "toggle-theme", title: "Toggle theme", category: "Appearance", hint: "Ctrl+Shift+L", run: () => toggleTheme() },
+      { id: "open-settings", title: "Open settings", category: "View", hint: "Ctrl+,", run: () => openSettings() },
+      { id: "show-shortcuts", title: "Show keyboard shortcuts", category: "View", hint: "Ctrl+/", run: () => openShortcuts() },
       { id: "close-vault", title: "Close vault", category: "Vault", run: () => closeVault() },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -979,6 +1103,8 @@ export default function App() {
       void openAdjacentDaily(1);
     },
     showTrash,
+    openSettings,
+    runShortcut,
   });
   actionsRef.current = {
     cycleMode,
@@ -997,6 +1123,8 @@ export default function App() {
       void openAdjacentDaily(1);
     },
     showTrash,
+    openSettings,
+    runShortcut,
   };
 
   // Keyboard shortcuts call the latest handlers. A listener closed over the
@@ -1005,45 +1133,16 @@ export default function App() {
     function onKey(e: KeyboardEvent) {
       const mod = e.ctrlKey || e.metaKey;
       if (!mod) return;
-      const k = e.key.toLowerCase();
       const actions = actionsRef.current;
-      if (k === "p") {
+      if (!e.shiftKey && e.key.toLowerCase() === "f" && settingsOpenRef.current) {
         e.preventDefault();
-        setPaletteMode("commands");
-        setPaletteOpen(true);
-      } else if (k === "o") {
-        e.preventDefault();
-        setPaletteMode("files");
-        setPaletteOpen(true);
-      } else if (e.shiftKey && k === "s") {
-        e.preventDefault();
-        setShowSidebar((s) => !s);
-      } else if (e.shiftKey && k === "e") {
-        e.preventDefault();
-        setShowRight((s) => !s);
-      } else if (e.shiftKey && k === "l") {
-        e.preventDefault();
-        actions.toggleTheme();
-      } else if (e.shiftKey && k === "f") {
-        e.preventDefault();
-        actions.openVaultSearch();
-      } else if (k === "e") {
-        e.preventDefault();
-        actions.cycleMode();
-      } else if (k === "s") {
-        e.preventDefault();
-        editorRef.current?.saveNow();
-      } else if (k === "n") {
-        e.preventDefault();
-        actions.newNote();
-      } else if (k === "j") {
-        e.preventDefault();
-        actions.openDaily();
-      } else if (k === "w") {
-        e.preventDefault();
-        const rel = activeRelRef.current;
-        if (rel) actions.closeTab(rel);
+        setSettingsFocusTick((n) => n + 1);
+        return;
       }
+      const match = matchAppShortcut(e.key, e.shiftKey);
+      if (!match || match.scope !== "app") return;
+      e.preventDefault();
+      actions.runShortcut(match.id);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1079,7 +1178,15 @@ export default function App() {
   return (
     <div className="flex h-full flex-col bg-locus-bg text-locus-ink">
       {!vault ? (
-        <VaultGate onOpenVault={openVault} />
+        <VaultGate
+          onOpenVault={openVault}
+          openError={vaultError}
+          firstRun={firstRun}
+          onForget={(path) => {
+            void api().vault.removeRecent(path);
+            setVaultError((current) => (current?.path === path ? null : current));
+          }}
+        />
       ) : (
         <>
           <div className="relative flex min-h-0 flex-1">
@@ -1112,6 +1219,7 @@ export default function App() {
                     onToggleTheme={toggleTheme}
                     onCloseVault={closeVault}
                     expandFolder={folderReveal}
+                    onOpenSettings={openSettings}
                   />
                 )}
               </aside>
@@ -1143,16 +1251,24 @@ export default function App() {
                       }
                     }}
                   >
-                    <span className="truncate">{t.name}</span>
+                    <span className="truncate" title={t.relPath}>
+                      {t.relPath === activeRel
+                        ? titleOf(content, t.name)
+                        : explorerRowLabel({
+                            isDir: false,
+                            name: t.name,
+                            title: files.find((file) => file.relPath === t.relPath)?.title,
+                          })}
+                    </span>
                     {t.dirty && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-locus-warning" />}
                     <button
                       className="invisible shrink-0 text-locus-ink-muted hover:text-locus-danger group-hover:visible group-focus-within:visible"
-                      aria-label="Close tab"
+                      aria-label={`Close tab (${shortcutLabel("Mod+W", currentModPlatform())})`}
                       onClick={(e) => {
                         e.stopPropagation();
                         closeTab(t.relPath);
                       }}
-                      title="Close tab"
+                      title={`Close tab (${shortcutLabel("Mod+W", currentModPlatform())})`}
                     >
                       <X size={12} />
                     </button>
@@ -1175,10 +1291,7 @@ export default function App() {
                     onFormat={handleFormat}
                     onSearch={() => openVaultSearch()}
                     onAssistant={() => setAssistantOpen((s) => !s)}
-                    onPalette={() => {
-                      setPaletteMode("commands");
-                      setPaletteOpen(true);
-                    }}
+                    onPalette={() => openCommandPalette("commands")}
                   />
                 </div>
               )}
@@ -1204,10 +1317,7 @@ export default function App() {
                 {!activeRel && (
                   <EmptyState
                     onNewNote={() => newNote()}
-                    onOpenFile={() => {
-                      setPaletteMode("files");
-                      setPaletteOpen(true);
-                    }}
+                    onOpenFile={() => openCommandPalette("files")}
                   />
                 )}
               </div>
@@ -1262,6 +1372,24 @@ export default function App() {
             : undefined
         }
       />
+
+      <SettingsView
+        open={settingsOpen}
+        theme={theme}
+        fontSize={fontSize}
+        lineWidth={lineWidth}
+        vaultPath={vault}
+        focusTick={settingsFocusTick}
+        onTheme={changeTheme}
+        onFontSize={changeFontSize}
+        onLineWidth={changeLineWidth}
+        onChangeVault={() => {
+          void changeVaultFolder();
+        }}
+        onClose={closeSettings}
+      />
+
+      <ShortcutsPanel open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       <PromptModal request={prompt} onClose={() => setPrompt(null)} />
       <ChoiceList request={choice} onClose={() => setChoice(null)} />

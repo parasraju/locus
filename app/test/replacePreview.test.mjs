@@ -175,7 +175,6 @@ test("replace preview writes nothing until confirm and updates the open note", {
     });
 
     await page.goto(url);
-    await page.getByRole("button", { name: root, exact: true }).click();
     await page.locator(".cm-content").waitFor();
     assert.match(await page.locator(".cm-content").innerText(), /\[\[documentation\]\]/);
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { api } from "../api";
+import { SEARCH_CLEAR, SEARCH_NO_MATCH } from "../lib/emptyCopy";
 import type { SearchResult } from "../types";
 
 const SEARCH_DEBOUNCE_MS = 200;
@@ -105,6 +106,7 @@ export function SearchPane({ focusNonce, onOpenNote, onClose }: SearchPaneProps)
         <button
           type="button"
           aria-label="Close search"
+          title="Close search"
           className="flex h-8 w-8 items-center justify-center rounded-locus-md text-locus-ink-muted hover:bg-locus-surface-hover hover:text-locus-ink"
           onClick={onClose}
         >
@@ -153,9 +155,16 @@ export function SearchPane({ focusNonce, onOpenNote, onClose }: SearchPaneProps)
           </p>
         )}
         {trimmed && status === "ready" && visibleResults.length === 0 && (
-          <p className="px-2 py-6 text-center text-locus-ui text-locus-ink-muted">
-            No notes match that search.
-          </p>
+          <div className="px-2 py-6 text-center">
+            <p className="text-locus-ui text-locus-ink-muted">{SEARCH_NO_MATCH}</p>
+            <button
+              type="button"
+              className="mt-2 text-locus-ui font-medium text-locus-accent-text"
+              onClick={() => setQuery("")}
+            >
+              {SEARCH_CLEAR}
+            </button>
+          </div>
         )}
         {visibleResults.length > 0 && (
           <ul className="flex flex-col gap-1" aria-label="Search results">

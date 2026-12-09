@@ -223,7 +223,6 @@ test("vault search pane", { timeout: 120_000 }, async () => {
     });
 
     await page.goto(url);
-    await page.getByRole("button", { name: root, exact: true }).click();
     await page.locator(".cm-content").waitFor();
 
     await page.keyboard.press("Control+KeyP");

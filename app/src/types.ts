@@ -4,6 +4,7 @@ export interface FlatEntry {
   isDir: boolean;
   size?: number;
   mtime?: number;
+  title?: string;
 }
 
 export interface TrashedItem {
@@ -29,6 +30,7 @@ export interface SearchResult {
 }
 
 export type Theme = "light" | "dark" | "system";
+export type LineWidth = "narrow" | "default" | "wide";
 
 export interface Settings {
   theme: Theme;
@@ -38,6 +40,9 @@ export interface Settings {
   dailyNotePattern?: string;
   dailyNoteTemplate?: string;
   seenChangelogVersion?: string;
+  editorFontSize?: number;
+  lineWidth?: LineWidth;
+  hasOpenedVault?: boolean;
 }
 
 export type EditorMode = "source" | "split" | "reading";
