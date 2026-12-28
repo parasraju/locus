@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/parasraju/locus/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/parasraju/locus?label=release" /></a>
   <a href="https://github.com/parasraju/locus/actions/workflows/ci.yml"><img alt="CI status" src="https://github.com/parasraju/locus/actions/workflows/ci.yml/badge.svg" /></a>
-  <a href="#license"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-green" /></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/parasraju/locus"></a>
   <a href="#download"><img alt="Windows" src="https://img.shields.io/badge/platform-Windows-0078D6" /></a>
 </p>
 
@@ -107,4 +107,4 @@ Setup, the check commands, and how to open a change are in [CONTRIBUTING.md](CON
 
 ## License
 
-MIT, as declared in [app/package.json](app/package.json).
+[MIT License](LICENSE), as declared in [app/package.json](app/package.json).
